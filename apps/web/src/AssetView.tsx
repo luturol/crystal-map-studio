@@ -17,8 +17,16 @@ import { Panel } from '@crystal-map-studio/ui';
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 
 import { ColorInput, cssColor } from './ColorInput';
+import { BouncePlayer, WalkPlayer } from './Animation';
+import { Timeline } from './Timeline';
 import { editImage, knownImage, rememberImage } from './imageEdits';
-import { allMaps, editPalette, replaceImage, type Edits } from './mapEdits';
+import {
+  allMaps,
+  editAnimation,
+  editPalette,
+  replaceImage,
+  type Edits,
+} from './mapEdits';
 import { PixelEditor } from './PixelEditor';
 import { download } from './platform/download';
 import { usePaletteFile } from './PaletteView';
@@ -248,6 +256,18 @@ function useGameColors(
   };
 }
 
+/** The frames of an image that is animated, and which is drawn over which. */
+function framesOf(asset: Asset, image: IndexedImage | undefined) {
+  if (!image) return undefined;
+  const { width, height } = image;
+  const count = height / width;
+  // Characters walk with three frames for standing, and then three for steps.
+  const isWalking = asset.category === 'characters' && count === 6;
+  const isBouncing = asset.category === 'icons' && count === 2;
+  if (!isWalking && !isBouncing && !asset.animationPaths) return undefined;
+  return { isWalking, isBouncing, back: width * (isWalking ? 3 : 1) };
+}
+
 const grayAt: ColorsAt = () => GRAYS;
 
 export interface AssetViewProps {
@@ -378,6 +398,15 @@ export function AssetView({
     );
   };
 
+  const isTransparent = asset.category === 'characters' || asset.category === 'icons';
+  const frames = framesOf(asset, image);
+  const back = frames?.back;
+  const rowBefore = useMemo(
+    () => back && ((y: number) => (y >= back ? y - back : undefined)),
+    [back],
+  );
+  const look = image && { image, colorsAt, isTransparent };
+
   const maps = allMaps(project).filter(({ id }) => asset.mapIds.includes(id));
   const [, light, dark] = own ?? [];
   const paletteAsset = assets.find((one) => one.path === asset.palettePath);
@@ -459,7 +488,8 @@ export function AssetView({
             name={name}
             image={image}
             colorsAt={colorsAt}
-            isTransparent={asset.category === 'characters' || asset.category === 'icons'}
+            isTransparent={isTransparent}
+            {...(rowBefore && { rowBefore })}
             color={color}
             onColorChange={setColor}
             onEdit={(edit, stroke) => {
@@ -478,6 +508,8 @@ export function AssetView({
           <div className="map-viewport" />
         )}
         <Panel title="Colors" width={280}>
+          {look && frames?.isWalking && <WalkPlayer {...look} scale={4} />}
+          {look && frames?.isBouncing && <BouncePlayer {...look} scale={4} />}
           <div className="palette-row" role="group" aria-label="Draw with">
             {swatches.map((swatch, index) => (
               <button
@@ -631,6 +663,17 @@ export function AssetView({
           )}
         </Panel>
       </div>
+      {look && asset.animationPaths && (
+        <Timeline
+          {...look}
+          paths={asset.animationPaths}
+          files={files}
+          edited={edits.animations}
+          onEdit={(animation, before, edit) => {
+            dispatch((current) => editAnimation(current, animation, before, edit));
+          }}
+        />
+      )}
     </div>
   );
 }

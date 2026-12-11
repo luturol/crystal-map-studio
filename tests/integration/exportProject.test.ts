@@ -61,6 +61,7 @@ async function plan(
     collisions: new Map(),
     paletteMaps: new Map(),
     palettes: new Map(),
+    animations: new Map(),
     ...extra,
   });
 }
@@ -245,6 +246,15 @@ describe('planExport', () => {
     expect(text(changes, path)).toBe(
       source(path).replace('RGB 31,00,00, 20', 'RGB 01,31,16, 20'),
     );
+  });
+
+  it('changes an animation', async () => {
+    const path = 'gfx/pokemon/cat/anim.asm';
+    const changes = await plan((project) => project, {
+      animations: new Map([[path, [{ type: 'frame', frame: 1, duration: 8 }]]]),
+    });
+    expect(paths(changes)).toEqual([path]);
+    expect(text(changes, path)).toBe('\tframe 1, 08\n\tendanim\n');
   });
 
   describe('with a new map', () => {

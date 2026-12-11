@@ -5,6 +5,7 @@ import {
   isModified,
   resize,
   shiftLinks,
+  type AnimationCommand,
   type BlockChanges,
   type BlockDocument,
   type Color,
@@ -37,6 +38,13 @@ export interface Edits {
   readonly images: ReadonlyMap<string, ImageEdit>;
   /** Every color of palette files, by path. */
   readonly palettes: ReadonlyMap<string, PaletteEdit>;
+  /** Pokémon's animations, by path. */
+  readonly animations: ReadonlyMap<string, AnimationEdit>;
+}
+
+export interface AnimationEdit {
+  readonly original: readonly AnimationCommand[];
+  readonly current: readonly AnimationCommand[];
 }
 
 export interface PaletteEdit {
@@ -56,6 +64,7 @@ export const NO_EDITS: Edits = {
   tilesets: NO_TILESET_EDITS,
   images: new Map(),
   palettes: new Map(),
+  animations: new Map(),
 };
 
 export const allMaps = (project: Project): GameMap[] =>
@@ -191,6 +200,22 @@ export function editPalette(
   return { ...edits, palettes };
 }
 
+/** Changes a Pokémon's animation. */
+export function editAnimation(
+  edits: Edits,
+  path: string,
+  original: readonly AnimationCommand[],
+  edit: (commands: readonly AnimationCommand[]) => readonly AnimationCommand[],
+): Edits {
+  const before = edits.animations.get(path)?.current ?? original;
+  const current = edit(before);
+  if (same(before, current)) return edits;
+  const animations = new Map(edits.animations);
+  if (same(current, original)) animations.delete(path);
+  else animations.set(path, { original, current });
+  return { ...edits, animations };
+}
+
 export function createMap(edits: Edits, newMap: NewMap): Edits {
   const { width, height, blocksPath } = newMap.map;
   return {
@@ -243,6 +268,7 @@ export function findUnsaved(project: Project, edits: Edits): Unsaved {
   for (const path of changedTilesetFiles(edits.tilesets)) files.add(path);
   for (const path of edits.images.keys()) files.add(path);
   for (const path of edits.palettes.keys()) files.add(path);
+  for (const path of edits.animations.keys()) files.add(path);
   const before = new Map(allMaps(project).map((map) => [map.id, map]));
   for (const [id, { warps, connections, events }] of edits.links) {
     const map = before.get(id);

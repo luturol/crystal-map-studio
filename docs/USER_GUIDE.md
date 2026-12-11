@@ -82,6 +82,19 @@ Images of characters and tilesets are shown in the game's colors, which you can 
 - **Everything else:** choose **Palettes** in the Assets tab. These colors are shared, so a
   change can show in many places.
 
+### Animate Pokémon
+
+A Pokémon's front picture has its frames one below the other. Below the drawing is a
+timeline of its entrance, and of the idle animation that menus add.
+
+- **Play** it, or go from step to step.
+- Choose a step to change its frame or how many ticks it lasts. There are about 60 ticks in
+  a second.
+- Add, delete and move steps. **Repeat** makes a step play more than once.
+- **Show the frame before**, above the drawing, shows it faintly where a frame is white.
+
+Characters and icons show how they move beside the drawing. The game decides their speed.
+
 ### If a picture does not fit
 
 The game has almost no room left for pictures of Pokémon and trainers. If building says that

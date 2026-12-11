@@ -12,7 +12,7 @@ Crystal Map Studio is a static, client-side application in a pnpm monorepo.
 | `packages/pokecrystal` | Reading and writing pokecrystal source files         | **Exists** |
 | `packages/renderer`    | Drawing maps, tilesets and palettes to pixels        | **Exists** |
 | `packages/assets`      | Asset management and conversion                      | **Exists** |
-| `packages/animation`   | Frame-based animation                                | CMS 2.3    |
+| `packages/animation`   | Frame-based animation                                | **Exists** |
 
 A package is created when its first real code lands. Beside them, `tests/fixtures` holds
 a synthetic pokecrystal project, `tests/integration` tests packages against it, and
@@ -131,6 +131,13 @@ The artwork loader draws with replaced images, and they are saved like any other
 Drawing makes a new PNG with every stroke, so that it can be undone like anything else.
 Those PNGs are not compressed until they are saved, and `imageEdits.ts` remembers what each
 holds, so that none is decoded twice. Pictures that share a palette are recolored together.
+
+## Animations
+
+`packages/animation` plays a Pokémon's animation as the game would, into a list of frames
+and how long each is shown, and edits its commands. Those that go back to an earlier step
+are corrected when steps move. `packages/pokecrystal` reads and writes the commands, and
+`Player`, in `apps/web`, shows the frames at 59.73 ticks a second.
 
 ## How edits are saved
 

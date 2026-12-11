@@ -45,10 +45,12 @@ function buildNodes(
             asset.category === category &&
             matches(asset.name, asset.path, ...asset.users),
         )
-        .map(({ path, name }) => ({
+        .map(({ path, name, animationPaths }) => ({
           id: path,
           label: name,
-          ...(modified.files.has(path) && { note: 'edited' }),
+          ...([path, animationPaths?.entrance, animationPaths?.idle].some(
+            (one) => one !== undefined && modified.files.has(one),
+          ) && { note: 'edited' }),
         }));
       return children.length > 0
         ? [{ id: `category:${category}`, label: ASSET_LABELS[category], children }]

@@ -1,3 +1,4 @@
+export type { AnimationCommand } from './animation';
 export type { Color, MapArtwork, TileArtwork, TilesetArtwork } from './artwork';
 export type {
   Diagnostic,

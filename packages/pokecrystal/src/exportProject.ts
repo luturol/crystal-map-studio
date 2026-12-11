@@ -1,4 +1,5 @@
 import type {
+  AnimationCommand,
   Character,
   Color,
   Connection,
@@ -11,6 +12,7 @@ import type {
 
 import { AsmDocument, parseNumber, type AsmStatement } from './asm';
 import { readConstants } from './asmData';
+import { editAnimation, readAnimation } from './animations';
 import { alignLists, AsmEditor, editStatements } from './asmEdit';
 import { ProjectFormatError, type ProjectFiles } from './files';
 import { loadProject } from './loadProject';
@@ -30,6 +32,8 @@ export interface ProjectChanges {
   readonly paletteMaps: ReadonlyMap<string, readonly number[]>;
   /** Every color of palette files, by path. */
   readonly palettes: ReadonlyMap<string, readonly Color[]>;
+  /** Pokémon's animations, by path. */
+  readonly animations: ReadonlyMap<string, readonly AnimationCommand[]>;
 }
 
 export interface FileChange {
@@ -555,8 +559,16 @@ export async function planExport(
   files: ProjectFiles,
   changes: ProjectChanges,
 ): Promise<FileChange[]> {
-  const { before, after, newMapIds, binaries, collisions, paletteMaps, palettes } =
-    changes;
+  const {
+    before,
+    after,
+    newMapIds,
+    binaries,
+    collisions,
+    paletteMaps,
+    palettes,
+    animations,
+  } = changes;
   const workspace = new Workspace(files);
   const results = new Map<string, Uint8Array>(binaries);
   const maps = new Map(allMaps(after).map((map) => [map.id, map]));
@@ -608,6 +620,9 @@ export async function planExport(
   for (const [path, palettes] of paletteMaps) {
     await editPaletteMap(workspace, path, palettes);
   }
+  for (const [path, commands] of animations) {
+    editAnimation(await workspace.edit(path), commands);
+  }
   for (const [path, colors] of palettes) {
     editColors(await workspace.edit(path), colors);
   }
@@ -627,7 +642,7 @@ export async function planExport(
 async function verify(
   files: ProjectFiles,
   planned: readonly FileChange[],
-  { after, collisions, palettes }: ProjectChanges,
+  { after, collisions, palettes, animations }: ProjectChanges,
 ): Promise<void> {
   const contents = new Map(planned.map((change) => [change.path, change.after]));
   const saved = await loadProject(after.name, {
@@ -649,7 +664,11 @@ async function verify(
     const content = contents.get(path);
     return !content || isSame(readColors(AsmDocument.fromBytes(content)), colors);
   });
-  if (!isComplete || !collisionIsRight || !colorsAreRight) {
+  const animationsAreRight = Array.from(animations).every(([path, commands]) => {
+    const content = contents.get(path);
+    return !content || isSame(readAnimation(AsmDocument.fromBytes(content)), commands);
+  });
+  if (!isComplete || !collisionIsRight || !colorsAreRight || !animationsAreRight) {
     throw new ProjectFormatError(
       'The changes would not be read back as they are now, which is a defect in the editor. Nothing was saved. Please report it.',
     );

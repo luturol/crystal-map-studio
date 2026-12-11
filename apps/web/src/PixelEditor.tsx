@@ -71,6 +71,8 @@ export interface PixelEditorProps {
   readonly colorsAt: (cell: Cell) => readonly Color[];
   /** Whether color 0 is see-through in the game. */
   readonly isTransparent: boolean;
+  /** The row of an earlier frame that a row can be drawn over, if any. */
+  readonly rowBefore?: (y: number) => number | undefined;
   readonly color: number;
   readonly onColorChange: (color: number) => void;
   /** Edits with the same stroke are undone together. */
@@ -82,6 +84,7 @@ export function PixelEditor({
   image,
   colorsAt,
   isTransparent,
+  rowBefore,
   color,
   onColorChange,
   onEdit,
@@ -92,6 +95,8 @@ export function PixelEditor({
     Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, Math.floor(448 / width))),
   );
   const [grid, setGrid] = useState(true);
+  const [ghost, setGhost] = useState(false);
+  const ghostRow = ghost ? rowBefore : undefined;
   const [cursor, setCursor] = useState<Cell>();
   const [drag, setDrag] = useState<Drag>();
   const [selection, setSelection] = useState<Rectangle>();
@@ -125,10 +130,17 @@ export function PixelEditor({
       const cell = { x: index % width, y: Math.floor(index / width) };
       const [red, green, blue] = colorsAt(cell)[number] ?? [0, 0, 0];
       const alpha = isTransparent && number === 0 ? 0 : 255;
-      data.data.set([red, green, blue, alpha], index * 4);
+      const row = number === 0 ? ghostRow?.(cell.y) : undefined;
+      const before = row === undefined ? 0 : (shown[row * width + cell.x] ?? 0);
+      if (row !== undefined && before !== 0) {
+        // Faint, so that it is not taken for what is drawn.
+        const shade = colorsAt({ x: cell.x, y: row })[before] ?? [0, 0, 0];
+        const faint = shade.map((channel) => Math.round(channel * 0.3 + 255 * 0.7));
+        data.data.set([...faint, 255], index * 4);
+      } else data.data.set([red, green, blue, alpha], index * 4);
     });
     context.putImageData(data, 0, 0);
-  }, [shown, width, height, colorsAt, isTransparent]);
+  }, [shown, width, height, colorsAt, isTransparent, ghostRow]);
 
   const draw = (cells: readonly Cell[], stroke: number) => {
     onEdit(
@@ -375,6 +387,18 @@ export function PixelEditor({
           />
           Grid
         </label>
+        {rowBefore && (
+          <label>
+            <input
+              type="checkbox"
+              checked={ghost}
+              onChange={({ target }) => {
+                setGhost(target.checked);
+              }}
+            />
+            Show the frame before
+          </label>
+        )}
         {tool === 'select' && (
           <>
             <button

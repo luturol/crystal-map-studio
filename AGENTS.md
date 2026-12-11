@@ -1,6 +1,6 @@
 # Agent instructions
 
-Current phase: **CMS 2.2 (pixel art and palette editor)**. Update this line when a
+Current phase: **CMS 2.3 (sprite animation engine and timeline)**. Update this line when a
 phase is approved.
 
 ## Scope

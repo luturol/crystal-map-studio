@@ -2,6 +2,7 @@
 import { readFile, readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 
+import { findAnimationProblem } from '@crystal-map-studio/animation';
 import {
   describeImage,
   findPaletteProblem,
@@ -20,6 +21,7 @@ import {
   loadProject,
   mapSizeProblem,
   planExport,
+  readAnimation,
 } from '@crystal-map-studio/pokecrystal';
 import { countIncompleteBlocks, renderMap } from '@crystal-map-studio/renderer';
 import { describe, expect, it } from 'vitest';
@@ -134,6 +136,29 @@ describe.skipIf(!root)('a real pokecrystal checkout', () => {
     expect(problems).toEqual([]);
   });
 
+  it('understands every animation, and plays each to its end', async () => {
+    const files = diskFiles(directory);
+    const assets = await loadAssets(files, await loadProject('real', files));
+    let count = 0;
+    const problems: string[] = [];
+    for (const { path, animationPaths } of assets) {
+      if (!animationPaths) continue;
+      const picture = await files.read(path);
+      const { width, height } = await describeImage(picture ?? new Uint8Array());
+      for (const animation of Object.values(animationPaths)) {
+        const bytes = await files.read(animation);
+        const commands = bytes && readAnimation(AsmDocument.fromBytes(bytes));
+        const problem = commands
+          ? findAnimationProblem(commands, height / width)
+          : 'it is not understood';
+        if (problem) problems.push(`${animation}: ${problem}`);
+        count++;
+      }
+    }
+    expect(problems).toEqual([]);
+    expect(count).toBeGreaterThan(500);
+  });
+
   it('understands the collision of every block', async () => {
     const files = diskFiles(directory);
     const project = await loadProject('real', files);
@@ -201,6 +226,7 @@ describe.skipIf(!root)('a real pokecrystal checkout', () => {
       collisions: new Map(),
       paletteMaps: new Map(),
       palettes: new Map(),
+      animations: new Map(),
     });
     expect(planned.length).toBeGreaterThan(300);
   });

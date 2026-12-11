@@ -33,6 +33,8 @@ export interface Asset {
   readonly paletteGroup?: string;
   /** The file with its colors, or for Pokémon their shiny colors. */
   readonly palettePath?: string;
+  /** The files of a Pokémon's animations, which its front picture shows. */
+  readonly animationPaths?: { readonly entrance: string; readonly idle: string };
   /** The palette that a character has unless told otherwise, e.g. `PAL_OW_RED`. */
   readonly palette?: string;
   /** What the project calls the things that use it, e.g. `SPRITE_LASS`. */
@@ -287,6 +289,12 @@ export async function loadAssets(
           // All the letters of Unown share one palette.
           paletteGroup,
           palettePath: `gfx/pokemon/${paletteGroup}/shiny.pal`,
+          ...(side === 'front' && {
+            animationPaths: {
+              entrance: `gfx/pokemon/${pokemon}/anim.asm`,
+              idle: `gfx/pokemon/${pokemon}/anim_idle.asm`,
+            },
+          }),
         },
         users,
       );

@@ -44,6 +44,7 @@
     "@crystal-map-studio/core": "workspace:*",
     "@crystal-map-studio/pokecrystal": "workspace:*",
     "@crystal-map-studio/renderer": "workspace:*",
-    "@crystal-map-studio/assets": "workspace:*"
+    "@crystal-map-studio/assets": "workspace:*",
+    "@crystal-map-studio/animation": "workspace:*"
   }
 }

@@ -9,6 +9,7 @@ import { describe, expect, it } from 'vitest';
 import {
   allMaps,
   createMap,
+  editAnimation,
   editLinks,
   editPalette,
   eventLimits,
@@ -197,6 +198,16 @@ describe('findUnsaved', () => {
     const { files, maps } = findUnsaved(PROJECT, edits);
     expect([...files].toSorted()).toEqual(['maps/A.asm', 'maps/B.asm', 'maps/B2.asm']);
     expect([...maps].toSorted()).toEqual(['A', 'B', 'B2']);
+  });
+
+  it('includes animations, until they are as they were', () => {
+    const frame = (duration: number) => ({ type: 'frame', frame: 0, duration }) as const;
+    const edit = (edits: Edits, duration: number) =>
+      editAnimation(edits, 'a.asm', [frame(1)], () => [frame(duration)]);
+    const changed = edit(NEW_HISTORY.edits, 5);
+    expect([...findUnsaved(PROJECT, changed).files]).toEqual(['a.asm']);
+    expect(edit(changed, 5)).toBe(changed);
+    expect(findUnsaved(PROJECT, edit(changed, 1)).files.size).toBe(0);
   });
 
   it('includes palettes, until they are as they were', () => {

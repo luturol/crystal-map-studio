@@ -196,6 +196,21 @@ as a Pokémon's animation.
 The second and third were met and confirmed by building: a recolored back picture did not fit
 "Pics 16" by 2 bytes, and did once moved to "Pics 20".
 
+## Answered in CMS 2.3
+
+Durations and repeats were confirmed by timing them in an emulator.
+
+| Fact                                                                                                                 | Source                                                                 |
+| -------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| Each unit of a frame's duration is one screen refresh, 1/59.73 s. A change of picture sometimes takes one more       | `PokeAnim_DoAnimScript`, `engine/gfx/pic_animation.asm`; timed         |
+| `setrepeat` N makes what is before the next `dorepeat` play N times in all                                           | `.DoRepeat`; timed                                                     |
+| `dorepeat` gives the place of a command, counted from 0, so it has to change if steps are added or removed before it | `PokeAnim_GetPointer`                                                  |
+| `setrepeat` inside what is repeated makes it repeat forever                                                          | `.SetRepeat`                                                           |
+| Frames are the squares of `front.png` from top to bottom                                                             | `tools/pokemon_animation_graphics`                                     |
+| Trades, battles and menus play the entrance in different ways, and menus add the idle animation                      | `PokeAnims`                                                            |
+| Characters step for 4 ticks of the map, each 2 refreshes. The second step up or down is the first, mirrored          | `SetFacingStepAction`, `MaxOverworldDelay`, `data/sprites/facings.asm` |
+| Krabby's idle animation upstream has a `dorepeat` that does nothing                                                  | `gfx/pokemon/krabby/anim_idle.asm`                                     |
+
 ## To research
 
 | Question                                                      | Before        |

@@ -124,6 +124,9 @@ importers:
       '@axe-core/playwright':
         specifier: 4.14.1
         version: 4.14.1(playwright-core@1.60.0)
+      '@crystal-map-studio/animation':
+        specifier: workspace:*
+        version: link:packages/animation
       '@crystal-map-studio/assets':
         specifier: workspace:*
         version: link:packages/assets
@@ -193,6 +196,9 @@ importers:
 
   apps/web:
     dependencies:
+      '@crystal-map-studio/animation':
+        specifier: workspace:*
+        version: link:../../packages/animation
       '@crystal-map-studio/assets':
         specifier: workspace:*
         version: link:../../packages/assets
@@ -227,6 +233,12 @@ importers:
       vite:
         specifier: 8.4.2
         version: 8.4.2(@types/node@22.20.7)
+
+  packages/animation:
+    dependencies:
+      '@crystal-map-studio/core':
+        specifier: workspace:*
+        version: link:../core
 
   packages/assets:
     dependencies:

@@ -51,6 +51,11 @@ export class AsmEditor {
     this.#edits.push({ start: end, end, text: this.#newline + line });
   }
 
+  insertBefore({ start }: AsmStatement, line: string): void {
+    const at = this.document.text.lastIndexOf('\n', start - 1) + 1;
+    this.#edits.push({ start: at, end: at, text: line + this.#newline });
+  }
+
   /** Adds lines at the end of the file. */
   append(lines: readonly string[]): void {
     this.#appended += lines.map((line) => line + this.#newline).join('');
@@ -132,7 +137,9 @@ export function editStatements<T>(
   editor: AsmEditor,
   options: {
     /** New statements go after this if there is none before them. */
-    readonly anchor: AsmStatement;
+    readonly anchor?: AsmStatement;
+    /** Without an anchor, what comes after all the statements. */
+    readonly end?: AsmStatement;
     readonly statements: readonly AsmStatement[];
     readonly before: readonly T[];
     readonly after: readonly T[];
@@ -146,12 +153,18 @@ export function editStatements<T>(
     throw new Error('A list does not match its file');
   }
   let { anchor } = options;
+  // Where in the old list it has come to.
+  let place = 0;
   for (const step of steps) {
     if (step.type === 'add') {
       const item = after[step.after];
-      if (item !== undefined) editor.insertAfter(anchor, toLine(item, step.after));
+      if (item === undefined) continue;
+      const next = statements[place] ?? options.end;
+      if (anchor) editor.insertAfter(anchor, toLine(item, step.after));
+      else if (next) editor.insertBefore(next, toLine(item, step.after));
       continue;
     }
+    place = step.before + 1;
     const statement = statements[step.before];
     const old = before[step.before];
     if (!statement || old === undefined) continue;

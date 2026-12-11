@@ -1,3 +1,4 @@
+import { playAnimation } from '@crystal-map-studio/animation';
 import { encodePng, findPaletteProblem } from '@crystal-map-studio/assets';
 import {
   findEventProblems,
@@ -51,6 +52,9 @@ export async function planSave(
     palettes: new Map(
       Array.from(edits.palettes, ([path, { current }]) => [path, current] as const),
     ),
+    animations: new Map(
+      Array.from(edits.animations, ([path, { current }]) => [path, current] as const),
+    ),
   });
 }
 
@@ -76,7 +80,14 @@ export function findBlockers(project: Project, edits: Edits): string[] {
       ];
     });
   });
-  return [...errors(edited).filter((message) => !old.has(message)), ...broken];
+  const endless = Array.from(edits.animations)
+    .filter(([, { current }]) => !playAnimation(current))
+    .map(([path]) => `${path}: the animation never ends, so the game would stop there.`);
+  return [
+    ...errors(edited).filter((message) => !old.has(message)),
+    ...broken,
+    ...endless,
+  ];
 }
 
 /** What would stop the build because replaced images no longer suit others. */
