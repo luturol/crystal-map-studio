@@ -34,7 +34,18 @@ describe('loadProject', () => {
       music: 'MUSIC_FIELD',
       borderBlock: '$05',
       blocksPath: 'maps/TestField.blk',
+      warps: [
+        { position: { x: 6, y: 1 }, destination: 'TEST_HOUSE_A', destinationWarp: 1 },
+      ],
+      connections: [{ direction: 'east', mapId: 'TEST_BEACH', offset: 0 }],
+      scriptedWarps: [],
     });
+  });
+
+  it('leaves warps unknown where they cannot be read', async () => {
+    const { mapGroups } = await load({ 'maps/TestField.asm': new Uint8Array([0xff]) });
+    const warps = mapGroups.flatMap(({ maps }) => maps.map((m) => m.warps?.length));
+    expect(warps).toEqual([undefined, 1, 0, undefined]);
   });
 
   it('tells which maps ignore the clock', async () => {
@@ -69,18 +80,10 @@ describe('loadProject', () => {
     };
     expect(await find('TEST_FIELD')).toEqual({
       eventsPath: 'maps/TestField.asm',
-      events: [
-        { kind: 'warp', position: { x: 6, y: 1 }, line: 5 },
-        { kind: 'character', position: { x: 1, y: 5 }, line: 8 },
-      ],
-      connections: ['TestBeach'],
+      events: [{ kind: 'character', position: { x: 1, y: 5 }, line: 8 }],
     });
-    // The other end of a connection, for a map without events.
-    expect(await find('TEST_BEACH')).toMatchObject({
-      events: undefined,
-      connections: ['TestField'],
-    });
-    const unclear = { 'maps/TestField.asm': '\twarp_event WIDTH, 1, TEST_HOUSE_A, 1\n' };
+    expect((await find('TEST_BEACH')).events).toBeUndefined();
+    const unclear = { 'maps/TestField.asm': '\tbg_event WIDTH, 1, BGEVENT_READ, Sign\n' };
     expect((await find('TEST_FIELD', unclear)).events).toBeUndefined();
   });
 

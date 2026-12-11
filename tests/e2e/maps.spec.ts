@@ -23,10 +23,9 @@ test('resizes a map, warns what it affects, and undoes it', async ({ page }) => 
   await dialog.getByLabel('Right').fill('-2');
   await expect(dialog).toContainText('New size: 3 × 3 blocks');
   await expect(dialog).toContainText('6 blocks will be removed');
-  await expect(dialog).toContainText('a warp (line 5) in maps/TestField.asm');
+  await expect(dialog).toContainText('warp 1 would be outside the new size');
   await expect(dialog).not.toContainText('a character (');
   await expect(dialog).toContainText('keep their old positions');
-  await expect(dialog).toContainText('connections with TestBeach');
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
   await dialog.getByRole('button', { name: 'Resize map' }).click();
 
@@ -34,7 +33,7 @@ test('resizes a map, warns what it affects, and undoes it', async ({ page }) => 
   await expect.poll(() => pixel(page, 64, 0)).toEqual(BLOCK_1);
   expect(await block(page, 0, 0)).toBe('Block $05 at 0, 0');
   await expect(page.getByRole('region', { name: 'Inspector' })).toContainText('3 × 3');
-  await expect(page.getByText('1 map file edited')).toBeVisible();
+  await expect(page.getByText('map files edited')).toBeVisible();
 
   await page.keyboard.press('ControlOrMeta+z');
   await expect.poll(() => size(page)).toEqual([128, 96]);
@@ -114,4 +113,8 @@ test('creates a map, paints it, resizes it and removes it', async ({ page }) => 
   await page.getByRole('button', { name: 'Remove map' }).click();
   await expect(page.getByRole('treeitem', { name: /TestLake/ })).toBeHidden();
   await expect(page.getByText('not saved')).toBeHidden();
+
+  // Undoing brings it back, and shows it.
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(page.getByRole('img', { name: 'TestLake, 4 × 2 blocks' })).toBeVisible();
 });

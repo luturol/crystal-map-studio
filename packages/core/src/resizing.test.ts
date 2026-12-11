@@ -1,14 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
 
-import {
-  applyChanges,
-  createBlockDocument,
-  isModified,
-  redo,
-  resize,
-  undo,
-} from './blockEditing';
+import { applyChanges, createBlockDocument, isModified, resize } from './blockEditing';
 import {
   countRemovedBlocks,
   eventsLeftOutside,
@@ -45,7 +38,7 @@ describe('resizeBlocks', () => {
 
 describe('eventsLeftOutside', () => {
   const event = (x: number, y: number) =>
-    ({ kind: 'warp', position: { x, y }, line: 1 }) as const;
+    ({ kind: 'sign', position: { x, y }, line: 1 }) as const;
 
   it('finds only what resizing puts outside', () => {
     const events = [event(0, 0), event(3, 3), event(4, 0)];
@@ -56,20 +49,14 @@ describe('eventsLeftOutside', () => {
 });
 
 describe('resizing a document', () => {
-  it('undoes and redoes along with painting', () => {
+  it('works along with painting', () => {
     const grow = margins(1, 0, 0, 0);
-    let document = applyChanges(createBlockDocument(BLOCKS, SIZE), new Map([[0, 8]]), 1);
+    let document = applyChanges(createBlockDocument(BLOCKS, SIZE), new Map([[0, 8]]));
     document = resize(document, grow, 9);
     expect(document.size).toEqual(resizedSize(SIZE, grow));
     expect(document.offset).toEqual({ x: 1, y: 0 });
-    document = applyChanges(document, new Map([[0, 7]]), 2);
+    document = applyChanges(document, new Map([[0, 7]]));
     expect([...document.blocks]).toEqual([7, 8, 2, 9, 3, 4]);
-
-    const undone = undo(undo(document));
-    expect([undone.size, undone.offset]).toEqual([SIZE, { x: 0, y: 0 }]);
-    expect([...undone.blocks]).toEqual([8, 2, 3, 4]);
-    expect([...redo(redo(undone)).blocks]).toEqual([7, 8, 2, 9, 3, 4]);
-    expect(isModified(undo(undone))).toBe(false);
   });
 
   it('counts as modified even where every block matches', () => {

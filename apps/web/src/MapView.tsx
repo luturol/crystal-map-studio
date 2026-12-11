@@ -1,13 +1,22 @@
 import {
+  addWarp,
   brushChanges,
+  changeWarp,
+  connectMaps,
+  deleteWarp,
+  disconnectMaps,
   lineCells,
   pickBrush,
   rectangleCells,
   regionCells,
   stampCells,
+  STEPS_PER_BLOCK,
+  SURROUNDING_BLOCKS,
+  surroundedBlocks,
   type Brush,
   type Cell,
   type GameMap,
+  type LinkChanges,
   type MapArtwork,
   type TilesetCollision,
   type TimeOfDay,
@@ -28,7 +37,9 @@ import { flushSync } from 'react-dom';
 import { ArtworkCanvas } from './ArtworkCanvas';
 import { BlockPalette } from './BlockPalette';
 import { blockCollision, CollisionCanvas, CollisionLegend } from './CollisionCanvas';
+import { ConnectionsPanel } from './ConnectionsPanel';
 import { formatBlock } from './format';
+import { allMaps, editLinks, paintBlocks } from './mapEdits';
 import {
   MAX_ZOOM,
   MIN_ZOOM,
@@ -37,6 +48,8 @@ import {
   type ToolId,
 } from './mapViewOptions';
 import type { MapEdits } from './useMapEdits';
+import { WarpMarkers } from './WarpMarkers';
+import { WarpsPanel } from './WarpsPanel';
 
 /** A drag, or a rectangle started from the keyboard. */
 interface Stroke {
@@ -104,6 +117,27 @@ function useCollision(loader: ArtworkLoader, tilesetId: string) {
   return state;
 }
 
+/** The blocks of connected maps that have not been edited, by file. */
+function useFiles(loader: ArtworkLoader, paths: readonly string[]) {
+  const [files, setFiles] = useState<ReadonlyMap<string, Uint8Array>>(new Map());
+  const list = paths.join('\n');
+  useEffect(() => {
+    let current = true;
+    for (const path of list === '' ? [] : list.split('\n')) {
+      loader.loadBlocks(path).then(
+        (blocks) => {
+          if (current) setFiles((known) => new Map(known).set(path, blocks));
+        },
+        () => undefined, // Its surroundings are then drawn as the border block.
+      );
+    }
+    return () => {
+      current = false;
+    };
+  }, [loader, list]);
+  return files;
+}
+
 interface TimeControlProps {
   readonly map: GameMap;
   readonly view: MapViewOptions;
@@ -154,6 +188,7 @@ export interface MapViewProps {
   readonly sharedWith: number;
   readonly artwork: ArtworkLoader;
   readonly edits: MapEdits;
+  readonly onOpenMap: (id: string) => void;
   readonly view: MapViewOptions;
   readonly onViewChange: (view: MapViewOptions) => void;
 }
@@ -167,6 +202,7 @@ export function MapView({
   sharedWith,
   artwork: loader,
   edits,
+  onOpenMap,
   view,
   onViewChange,
 }: MapViewProps) {
@@ -214,6 +250,22 @@ export function MapView({
   const picture = useRef<HTMLDivElement>(null);
   const wheel = useRef(0);
   const { zoom, grid, tool } = view;
+  const maps = edits.project ? allMaps(edits.project) : [];
+  const showSurroundings = view.surroundings || tool === 'connections';
+  const neighbors = (showSurroundings ? (map.connections ?? []) : []).flatMap(
+    ({ direction, mapId, offset }) => {
+      const other = maps.find(({ id }) => id === mapId);
+      return other ? [{ direction, offset, other }] : [];
+    },
+  );
+  const files = useFiles(
+    loader,
+    neighbors
+      .map(({ other }) => other.blocksPath)
+      .filter((path) => !edits.documents.has(path)),
+  );
+  const selectedWarp =
+    view.selectedWarp?.mapId === map.id ? view.selectedWarp.index : undefined;
   const brush = view.brush?.tilesetId === map.tilesetId ? view.brush : DEFAULT_BRUSH;
 
   /** Zooms while keeping the same point of the map under the given position. */
@@ -314,13 +366,17 @@ export function MapView({
 
   const apply = (cells: readonly Cell[], { id, start }: Stroke) => {
     if (!editable || cells.length === 0) return;
-    edits.dispatch({
-      type: 'apply',
+    const target = {
       path: map.blocksPath,
       original: blocks,
       size: { width: map.width, height: map.height },
-      changes: brushChanges(brush, map, cells, start),
+    };
+    const changes = brushChanges(brush, map, cells, start);
+    edits.dispatch({
+      type: 'change',
+      mapId: map.id,
       stroke: id,
+      change: (current) => paintBlocks(current, target, changes),
     });
   };
   const paint = (from: Cell, to: Cell, current: Stroke) => {
@@ -330,8 +386,54 @@ export function MapView({
     );
   };
 
+  const changeLinks = (
+    edit: (all: readonly GameMap[]) => LinkChanges,
+    strokeId?: number,
+  ) => {
+    const { source: project } = edits;
+    if (!project) return;
+    edits.dispatch({
+      type: 'change',
+      mapId: map.id,
+      ...(strokeId !== undefined && { stroke: strokeId }),
+      change: (current) => editLinks(current, project, edit),
+    });
+  };
+  const selectWarp = (index: number | undefined, mapId = map.id) => {
+    onViewChange({
+      ...view,
+      selectedWarp: index === undefined ? undefined : { mapId, index },
+    });
+  };
+  /** Adds a warp in the middle of what can be seen. */
+  const addWarpHere = () => {
+    const scroller = viewport.current?.getBoundingClientRect();
+    const box = picture.current?.getBoundingClientRect();
+    if (!scroller || !box) return;
+    const step = (center: number, start: number, blocksLong: number) =>
+      Math.min(
+        blocksLong * STEPS_PER_BLOCK - 1,
+        Math.max(0, Math.floor(((center - start) / gridSize) * STEPS_PER_BLOCK)),
+      );
+    const position = {
+      x: step(scroller.left + scroller.width / 2, box.left, map.width),
+      y: step(scroller.top + scroller.height / 2, box.top, map.height),
+    };
+    changeLinks((all) =>
+      addWarp(all, map.id, { position, destination: map.id, destinationWarp: 1 }),
+    );
+    selectWarp(map.warps?.length ?? 0);
+  };
+  const openWarp = (mapId: string, number: number) => {
+    const index = number > 0 ? number - 1 : undefined;
+    if (index !== undefined) selectWarp(index, mapId);
+    onOpenMap(mapId);
+  };
+
   /** Starts using a tool. Returns whether it continues until it is finished. */
   const begin = (cell: Cell, withTool: ToolId, byKeyboard = false): boolean => {
+    // Their parts of the map respond on their own.
+    if (withTool === 'warps' || withTool === 'connections') return false;
     const next: Stroke = { id: ++lastStroke, tool: withTool, start: cell };
     if (withTool === 'fill') {
       apply(regionCells(blocks, map, cell), next);
@@ -363,7 +465,8 @@ export function MapView({
     if (stroke) return;
     const cell = cellAt(event);
     if (!inMap(cell)) return;
-    if (begin(cell, event.button === 2 ? 'pick' : tool)) {
+    const linking = tool === 'warps' || tool === 'connections';
+    if (begin(cell, event.button === 2 && !linking ? 'pick' : tool)) {
       event.currentTarget.setPointerCapture(event.pointerId);
     }
   };
@@ -418,7 +521,9 @@ export function MapView({
   };
   const onKeyDown = (event: KeyboardEvent) => {
     if (event.ctrlKey || event.metaKey || event.altKey) return;
-    if (event.target instanceof HTMLSelectElement) return;
+    // Typing in a panel.
+    const target = event.target as HTMLElement;
+    if (target.matches('select, input:not([type="checkbox"])')) return;
     const key = event.key.toLowerCase();
     const chosen = TOOLS.find((candidate) => candidate.key === key);
     if (key === '+' || key === '=') zoomBy(1);
@@ -440,6 +545,48 @@ export function MapView({
       : tool === 'paint'
         ? stampCells(brush, cursor, stroke?.start ?? cursor)
         : [cursor]);
+  const around =
+    showSurroundings &&
+    surroundedBlocks(
+      map,
+      blocks,
+      neighbors.flatMap(({ direction, offset, other }) => {
+        const otherBlocks =
+          edits.documents.get(other.blocksPath)?.blocks ?? files.get(other.blocksPath);
+        return otherBlocks
+          ? [
+              {
+                direction,
+                offset,
+                width: other.width,
+                height: other.height,
+                blocks: otherBlocks,
+              },
+            ]
+          : [];
+      }),
+    );
+  const padding = around ? SURROUNDING_BLOCKS * gridSize : 0;
+
+  const shownWarp =
+    selectedWarp === undefined ? undefined : map.warps?.[selectedWarp]?.position;
+  const floor =
+    shownWarp &&
+    loadedCollision &&
+    blockCollision(
+      loadedCollision,
+      blocks[
+        Math.floor(shownWarp.y / STEPS_PER_BLOCK) * map.width +
+          Math.floor(shownWarp.x / STEPS_PER_BLOCK)
+      ],
+    )?.[
+      (shownWarp.y % STEPS_PER_BLOCK) * STEPS_PER_BLOCK + (shownWarp.x % STEPS_PER_BLOCK)
+    ];
+  const floorProblem =
+    floor && floor.kind !== 'warp'
+      ? `The player can arrive here but not leave, because the floor is ${floor.name}.`
+      : undefined;
+
   const first = covered?.[0];
   const last = covered?.at(-1);
 
@@ -505,6 +652,17 @@ export function MapView({
           />
           Collision
         </label>
+        <label>
+          <input
+            type="checkbox"
+            checked={showSurroundings}
+            disabled={tool === 'connections'}
+            onChange={({ target }) => {
+              onViewChange({ ...view, surroundings: target.checked });
+            }}
+          />
+          Surroundings
+        </label>
         <TimeControl map={map} view={view} onViewChange={onViewChange} />
         <span className="map-pointer" aria-live="polite">
           {cursor &&
@@ -526,64 +684,122 @@ export function MapView({
           tabIndex={0}
           onKeyDown={onMapKeyDown}
         >
-          <div
-            ref={picture}
-            className="map-image"
-            style={{ width: map.width * gridSize, height: map.height * gridSize }}
-            onPointerDown={onPointerDown}
-            onPointerMove={onPointerMove}
-            onPointerUp={(event) => {
-              if (stroke) finish(clamp(cellAt(event)), stroke);
-            }}
-            onPointerCancel={() => {
-              setStroke(undefined);
-            }}
-            onPointerLeave={() => {
-              if (!stroke) setCursor(undefined);
-            }}
-            onContextMenu={(event) => {
-              event.preventDefault();
-            }}
-          >
-            <ArtworkCanvas
-              artwork={artwork}
-              label={`${map.name}, ${map.width} × ${map.height} blocks`}
-            />
-            {collision && (
-              <CollisionCanvas
-                collision={collision}
-                blocks={blocks}
-                width={map.width}
-                height={map.height}
-              />
+          <div className="map-frame" style={{ padding }}>
+            {around && (
+              <div className="map-surroundings" aria-hidden>
+                <ArtworkCanvas artwork={{ ...artwork, ...around }} />
+              </div>
             )}
-            {grid && (
-              <div
-                className="map-grid"
-                style={{ backgroundSize: `${gridSize}px ${gridSize}px` }}
+            <div
+              ref={picture}
+              className="map-image"
+              style={{
+                width: map.width * gridSize,
+                height: map.height * gridSize,
+              }}
+              onPointerDown={onPointerDown}
+              onPointerMove={onPointerMove}
+              onPointerUp={(event) => {
+                if (stroke) finish(clamp(cellAt(event)), stroke);
+              }}
+              onPointerCancel={() => {
+                setStroke(undefined);
+              }}
+              onPointerLeave={() => {
+                if (!stroke) setCursor(undefined);
+              }}
+              onContextMenu={(event) => {
+                event.preventDefault();
+              }}
+            >
+              <ArtworkCanvas
+                artwork={artwork}
+                label={`${map.name}, ${map.width} × ${map.height} blocks`}
               />
-            )}
-            {first && last && (
-              <div
-                className="map-cursor"
-                style={{
-                  left: first.x * gridSize,
-                  top: first.y * gridSize,
-                  width: (Math.min(last.x, map.width - 1) - first.x + 1) * gridSize,
-                  height: (Math.min(last.y, map.height - 1) - first.y + 1) * gridSize,
-                }}
-              />
-            )}
+              {collision && (
+                <CollisionCanvas
+                  collision={collision}
+                  blocks={blocks}
+                  width={map.width}
+                  height={map.height}
+                />
+              )}
+              {grid && (
+                <div
+                  className="map-grid"
+                  style={{ backgroundSize: `${gridSize}px ${gridSize}px` }}
+                />
+              )}
+              {tool === 'warps' && map.warps && (
+                <WarpMarkers
+                  warps={map.warps}
+                  selected={selectedWarp}
+                  stepSize={gridSize / STEPS_PER_BLOCK}
+                  onSelect={selectWarp}
+                  onMove={(index, position, strokeId) => {
+                    changeLinks(
+                      (all) => changeWarp(all, map.id, index, { position }),
+                      strokeId,
+                    );
+                  }}
+                  newStroke={() => ++lastStroke}
+                />
+              )}
+              {first && last && (
+                <div
+                  className="map-cursor"
+                  style={{
+                    left: first.x * gridSize,
+                    top: first.y * gridSize,
+                    width: (Math.min(last.x, map.width - 1) - first.x + 1) * gridSize,
+                    height: (Math.min(last.y, map.height - 1) - first.y + 1) * gridSize,
+                  }}
+                />
+              )}
+            </div>
           </div>
         </div>
-        <BlockPalette
-          artwork={artwork}
-          collision={collision}
-          brush={brush}
-          onSelect={(block) => {
-            setBrush({ width: 1, height: 1, blocks: [block] });
-          }}
-        />
+        {tool === 'warps' ? (
+          <WarpsPanel
+            map={map}
+            maps={maps}
+            selected={selectedWarp}
+            floorProblem={floorProblem}
+            onSelect={(index) => {
+              selectWarp(index === selectedWarp ? undefined : index);
+            }}
+            onAdd={addWarpHere}
+            onChange={(index, change) => {
+              changeLinks((all) => changeWarp(all, map.id, index, change));
+            }}
+            onDelete={(index) => {
+              changeLinks((all) => deleteWarp(all, map.id, index));
+              selectWarp(undefined);
+            }}
+            onOpen={openWarp}
+          />
+        ) : tool === 'connections' ? (
+          <ConnectionsPanel
+            map={map}
+            maps={maps}
+            onConnect={(connection) => {
+              changeLinks((all) => connectMaps(all, map.id, connection));
+            }}
+            onDisconnect={(direction) => {
+              changeLinks((all) => disconnectMaps(all, map.id, direction));
+            }}
+            onOpen={onOpenMap}
+          />
+        ) : (
+          <BlockPalette
+            artwork={artwork}
+            collision={collision}
+            brush={brush}
+            onSelect={(block) => {
+              setBrush({ width: 1, height: 1, blocks: [block] });
+            }}
+          />
+        )}
       </div>
     </div>
   );

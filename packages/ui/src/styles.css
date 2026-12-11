@@ -358,3 +358,7 @@ button {
 .cms-form .cms-dialog-actions {
   margin-top: var(--space-2);
 }
+
+.cms-form > .cms-link {
+  justify-self: start;
+}

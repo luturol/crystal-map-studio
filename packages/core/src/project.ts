@@ -1,3 +1,5 @@
+import type { Links, ScriptedWarp } from './links';
+
 /** A problem found in the user's project, for them to see and fix. */
 export interface Diagnostic {
   readonly severity: 'error' | 'warning';
@@ -9,7 +11,7 @@ export interface Diagnostic {
 
 export type TimeOfDay = 'morning' | 'day' | 'night' | 'dark';
 
-export interface GameMap {
+export interface GameMap extends Links {
   /** Unique within the project, e.g. `NEW_BARK_TOWN`. */
   readonly id: string;
   /** As written in the project's source, e.g. `NewBarkTown`. */
@@ -25,6 +27,8 @@ export interface GameMap {
   readonly borderBlock: string;
   /** Several maps may share one file, so editing one can change the others. */
   readonly blocksPath: string;
+  /** In its scripts. */
+  readonly scriptedWarps: readonly ScriptedWarp[];
   /** Absent if the lighting follows the clock. */
   readonly fixedTime?: TimeOfDay;
 }

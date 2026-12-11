@@ -28,12 +28,10 @@ function buildNodes(
   return project.mapGroups.flatMap((group) => {
     const children = group.maps
       .filter(({ id, name }) => matches(id, name))
-      .map(({ id, name, blocksPath }) => ({
+      .map(({ id, name }) => ({
         id,
         label: name,
-        ...(newMaps.has(id)
-          ? { note: 'new' }
-          : modified.has(blocksPath) && { note: 'edited' }),
+        ...(newMaps.has(id) ? { note: 'new' } : modified.has(id) && { note: 'edited' }),
       }));
     // Prefixed because a group and a map may share a name.
     return children.length > 0
@@ -46,7 +44,7 @@ export interface ExplorerProps {
   readonly project: Project | undefined;
   readonly workspaceId: WorkspaceId;
   readonly selectedId: string | undefined;
-  /** Block files with unsaved edits. */
+  /** Maps with unsaved edits. */
   readonly modified: ReadonlySet<string>;
   /** Maps that are not in the project's files yet. */
   readonly newMaps: ReadonlySet<string>;

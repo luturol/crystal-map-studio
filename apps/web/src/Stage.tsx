@@ -18,6 +18,7 @@ export interface StageProps {
   readonly tileset: Tileset | undefined;
   readonly loading: boolean;
   readonly error: string | undefined;
+  readonly onOpenMap: (id: string) => void;
   readonly onOpenProject: () => void;
   readonly onDismissError: () => void;
 }
@@ -129,6 +130,7 @@ export function Stage(props: StageProps) {
           }
           artwork={artwork}
           edits={edits}
+          onOpenMap={props.onOpenMap}
           view={view}
           onViewChange={setView}
         />

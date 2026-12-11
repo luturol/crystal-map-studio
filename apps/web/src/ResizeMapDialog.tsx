@@ -22,7 +22,6 @@ const SIDES = ['top', 'left', 'right', 'bottom'] as const;
 const LABELS = { top: 'Top', left: 'Left', right: 'Right', bottom: 'Bottom' } as const;
 
 const EVENT_NAMES: Readonly<Record<MapEvent['kind'], string>> = {
-  warp: 'warp',
   trigger: 'trigger',
   sign: 'sign',
   character: 'character',
@@ -59,7 +58,7 @@ function describeEffects(
   for (const { map: affected, found } of references) {
     if (!found.events) {
       effects.push(
-        `${affected.name}: ${found.eventsPath} could not be read, so check its warps and characters yourself.`,
+        `${affected.name}: ${found.eventsPath} could not be read, so check what is placed on it yourself.`,
       );
     } else {
       const offset = document?.offset ?? { x: 0, y: 0 };
@@ -81,13 +80,34 @@ function describeEffects(
       }
       if (shifts && events.length > 0) {
         effects.push(
-          `${affected.name}: its warps, triggers, signs and characters, and positions in its scripts, keep their old positions. Moving them is planned for CMS 1.7.`,
+          `${affected.name}: its triggers, signs and characters, and positions in its scripts, keep their old positions. Moving them is planned for CMS 1.7.`,
         );
       }
     }
-    if (found.connections.length > 0) {
+    if (shifts && affected.warps === undefined) {
       effects.push(
-        `${affected.name}: connections with ${found.connections.join(', ')} may no longer line up. Editing them is planned for CMS 1.6.`,
+        `${affected.name}: its warps could not be read, so they keep their old positions.`,
+      );
+    }
+    if (shifts && affected.connections === undefined) {
+      effects.push(
+        `${affected.name}: its connections could not be read, so they may no longer line up.`,
+      );
+    }
+    const next = resizedSize(affected, margins);
+    const lost = (affected.warps ?? []).flatMap(({ position }, index) => {
+      const x = position.x + margins.left * STEPS_PER_BLOCK;
+      const y = position.y + margins.top * STEPS_PER_BLOCK;
+      const inside =
+        x >= 0 &&
+        y >= 0 &&
+        x < next.width * STEPS_PER_BLOCK &&
+        y < next.height * STEPS_PER_BLOCK;
+      return inside ? [] : [index + 1];
+    });
+    if (lost.length > 0) {
+      effects.push(
+        `${affected.name}: ${lost.length === 1 ? 'warp' : 'warps'} ${lost.join(', ')} would be outside the new size.`,
       );
     }
   }

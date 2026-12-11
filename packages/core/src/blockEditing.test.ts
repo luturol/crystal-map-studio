@@ -9,10 +9,8 @@ import {
   lineCells,
   pickBrush,
   rectangleCells,
-  redo,
   regionCells,
   stampCells,
-  undo,
 } from './blockEditing';
 
 const start = () =>
@@ -22,45 +20,21 @@ const text = (cells: { x: number; y: number }[]) =>
   cells.map(({ x, y }) => `${x},${y}`).toSorted();
 
 describe('block documents', () => {
-  it('undoes and redoes an edit, leaving the original alone', () => {
-    const edited = applyChanges(start(), change([0, 9], [2, 8]), 1);
+  it('changes blocks, leaving the original alone', () => {
+    const edited = applyChanges(start(), change([0, 9], [2, 8]));
     expect([...edited.blocks]).toEqual([9, 2, 8, 4]);
     expect([...edited.original]).toEqual([1, 2, 3, 4]);
     expect(isModified(edited)).toBe(true);
-    const undone = undo(edited);
-    expect([...undone.blocks]).toEqual([1, 2, 3, 4]);
-    expect(isModified(undone)).toBe(false);
-    expect([...redo(undone).blocks]).toEqual([9, 2, 8, 4]);
-  });
-
-  it('undoes a whole stroke at once, even where it crossed itself', () => {
-    let document = applyChanges(start(), change([0, 9]), 1);
-    document = applyChanges(document, change([0, 8], [1, 8]), 1);
-    document = applyChanges(document, change([3, 7]), 2);
-    document = undo(document);
-    expect([...document.blocks]).toEqual([8, 8, 3, 4]);
-    expect([...undo(document).blocks]).toEqual([1, 2, 3, 4]);
-    expect([...redo(undo(document)).blocks]).toEqual([8, 8, 3, 4]);
-  });
-
-  it('forgets what was undone after a new edit', () => {
-    const document = applyChanges(
-      undo(applyChanges(start(), change([0, 9]), 1)),
-      change([1, 9]),
-      2,
-    );
-    expect(redo(document)).toBe(document);
   });
 
   it('ignores edits that change nothing or are outside the file', () => {
     const document = start();
-    expect(applyChanges(document, change([0, 1], [4, 9], [-1, 9]), 1)).toBe(document);
-    expect(undo(document)).toBe(document);
+    expect(applyChanges(document, change([0, 1], [4, 9], [-1, 9]))).toBe(document);
   });
 
   it('is unmodified when painted back to how it was', () => {
-    const document = applyChanges(start(), change([0, 9]), 1);
-    expect(isModified(applyChanges(document, change([0, 1]), 2))).toBe(false);
+    const document = applyChanges(start(), change([0, 9]));
+    expect(isModified(applyChanges(document, change([0, 1])))).toBe(false);
   });
 });
 

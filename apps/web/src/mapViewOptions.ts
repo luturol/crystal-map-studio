@@ -8,6 +8,8 @@ export const TOOLS = [
   { id: 'fill', label: 'Fill', key: 'f' },
   { id: 'rectangle', label: 'Rectangle', key: 'r' },
   { id: 'pick', label: 'Pick', key: 'i' },
+  { id: 'warps', label: 'Warps', key: 'w' },
+  { id: 'connections', label: 'Connections', key: 'n' },
 ] as const;
 
 export type ToolId = (typeof TOOLS)[number]['id'];
@@ -24,6 +26,9 @@ export interface MapViewOptions {
   readonly zoom: number;
   readonly grid: boolean;
   readonly collision: boolean;
+  /** The edges of connected maps. Always shown while editing connections. */
+  readonly surroundings: boolean;
+  readonly selectedWarp?: { readonly mapId: string; readonly index: number } | undefined;
   /** For maps that follow the clock. */
   readonly time: TimeOfDay;
   /** For maps that are dark until the player uses Flash. */
@@ -35,6 +40,7 @@ export const DEFAULT_MAP_VIEW: MapViewOptions = {
   zoom: 2,
   grid: false,
   collision: false,
+  surroundings: false,
   time: 'day',
   flash: true,
 };

@@ -1,0 +1,249 @@
+import {
+  applyChanges,
+  createBlockDocument,
+  disconnectMaps,
+  isModified,
+  resize,
+  shiftLinks,
+  type BlockChanges,
+  type BlockDocument,
+  type GameMap,
+  type LinkChanges,
+  type Links,
+  type Margins,
+  type Project,
+  type Size,
+} from '@crystal-map-studio/core';
+
+export interface NewMap {
+  readonly groupId: string;
+  readonly map: GameMap;
+  readonly blocks: Uint8Array;
+}
+
+/** Everything changed since the project was opened. Never changed in place. */
+export interface Edits {
+  /** By block file, because maps that share one are edited together. */
+  readonly documents: ReadonlyMap<string, BlockDocument>;
+  readonly newMaps: readonly NewMap[];
+  /** By map id. Only maps whose links were edited. */
+  readonly links: ReadonlyMap<string, Links>;
+}
+
+export const NO_EDITS: Edits = {
+  documents: new Map(),
+  newMaps: [],
+  links: new Map(),
+};
+
+export const allMaps = (project: Project): GameMap[] =>
+  project.mapGroups.flatMap(({ maps }) => maps);
+
+/** The project as it would be with the edits. */
+export function withEdits(
+  project: Project,
+  { documents, newMaps, links }: Edits,
+): Project {
+  const edited = (map: GameMap): GameMap => {
+    const document = documents.get(map.blocksPath);
+    // Maps of different sizes can share a file, but then it is never resized.
+    const size =
+      document && document.size !== document.originalSize ? document.size : undefined;
+    const changed = links.get(map.id);
+    if (!size && !changed) return map;
+    return { ...map, ...size, ...changed };
+  };
+  return {
+    ...project,
+    mapGroups: project.mapGroups.map(({ id, maps }) => ({
+      id,
+      maps: [
+        ...maps,
+        ...newMaps.filter(({ groupId }) => groupId === id).map(({ map }) => map),
+      ].map(edited),
+    })),
+  };
+}
+
+/** A block file, and what to use if this is its first edit. */
+export interface BlockTarget {
+  readonly path: string;
+  readonly original: Uint8Array;
+  readonly size: Size;
+}
+
+function editDocument(
+  edits: Edits,
+  { path, original, size }: BlockTarget,
+  edit: (document: BlockDocument) => BlockDocument,
+): Edits {
+  const current = edits.documents.get(path) ?? createBlockDocument(original, size);
+  const next = edit(current);
+  if (next === current) return edits;
+  return { ...edits, documents: new Map(edits.documents).set(path, next) };
+}
+
+export const paintBlocks = (
+  edits: Edits,
+  target: BlockTarget,
+  changes: BlockChanges,
+): Edits => editDocument(edits, target, (document) => applyChanges(document, changes));
+
+/** Changes links, given the maps as they currently are. */
+export function editLinks(
+  edits: Edits,
+  project: Project,
+  edit: (maps: readonly GameMap[]) => LinkChanges,
+): Edits {
+  const changes = edit(allMaps(withEdits(project, edits)));
+  if (changes.size === 0) return edits;
+  return { ...edits, links: new Map([...edits.links, ...changes]) };
+}
+
+/** Resizes every map that uses a block file, and keeps their links in place. */
+export function resizeMaps(
+  edits: Edits,
+  project: Project,
+  target: BlockTarget,
+  margins: Margins,
+  fill: number,
+): Edits {
+  const resized = editDocument(edits, target, (document) =>
+    resize(document, margins, fill),
+  );
+  return editLinks(resized, project, (maps) =>
+    shiftLinks(
+      maps,
+      maps.filter(({ blocksPath }) => blocksPath === target.path).map(({ id }) => id),
+      margins,
+    ),
+  );
+}
+
+export function createMap(edits: Edits, newMap: NewMap): Edits {
+  const { width, height, blocksPath } = newMap.map;
+  return {
+    ...edits,
+    documents: new Map(edits.documents).set(
+      blocksPath,
+      createBlockDocument(newMap.blocks, { width, height }),
+    ),
+    newMaps: [...edits.newMaps, newMap],
+  };
+}
+
+/** Removes a map that is not in the project's files yet. */
+export function removeMap(edits: Edits, project: Project, map: GameMap): Edits {
+  let next = edits;
+  for (const { direction } of map.connections ?? []) {
+    next = editLinks(next, project, (maps) => disconnectMaps(maps, map.id, direction));
+  }
+  const documents = new Map(next.documents);
+  documents.delete(map.blocksPath);
+  const links = new Map(next.links);
+  links.delete(map.id);
+  return {
+    documents,
+    links,
+    newMaps: next.newMaps.filter((newMap) => newMap.map.id !== map.id),
+  };
+}
+
+const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+
+export interface Unsaved {
+  /** Paths of the files that would change. */
+  readonly files: ReadonlySet<string>;
+  /** Ids of the maps that would change. */
+  readonly maps: ReadonlySet<string>;
+}
+
+export function findUnsaved(project: Project, edits: Edits): Unsaved {
+  const files = new Set<string>();
+  const ids = new Set<string>();
+  for (const [path, document] of edits.documents) {
+    if (isModified(document)) files.add(path);
+  }
+  for (const { map } of edits.newMaps) {
+    files.add(map.blocksPath);
+    ids.add(map.id);
+  }
+  const before = new Map(allMaps(project).map((map) => [map.id, map]));
+  for (const [id, { warps, connections }] of edits.links) {
+    const map = before.get(id);
+    if (!map) continue; // New, so already counted.
+    if (!same(warps, map.warps)) {
+      files.add(`maps/${map.name}.asm`);
+      ids.add(id);
+    }
+    if (!same(connections, map.connections)) {
+      files.add('data/maps/attributes.asm');
+      ids.add(id);
+    }
+  }
+  for (const map of before.values()) if (files.has(map.blocksPath)) ids.add(map.id);
+  return { files, maps: ids };
+}
+
+interface Step {
+  readonly edits: Edits;
+  /** The map that was open, to return to. */
+  readonly mapId: string;
+  /** Changes with the same stroke are undone together. */
+  readonly stroke?: number | undefined;
+}
+
+export interface History {
+  readonly edits: Edits;
+  readonly past: readonly Step[];
+  readonly future: readonly Step[];
+}
+
+export const NEW_HISTORY: History = { edits: NO_EDITS, past: [], future: [] };
+
+export type HistoryAction =
+  | {
+      readonly type: 'change';
+      readonly mapId: string;
+      readonly stroke?: number;
+      readonly change: (edits: Edits) => Edits;
+    }
+  | { readonly type: 'undo' | 'redo' | 'reset' };
+
+/** The undo history covers the whole project, since one edit can change many maps. */
+export function reduceHistory(history: History, action: HistoryAction): History {
+  const { edits, past, future } = history;
+  switch (action.type) {
+    case 'change': {
+      const next = action.change(edits);
+      if (next === edits) return history;
+      const { mapId, stroke } = action;
+      const continues = stroke !== undefined && past.at(-1)?.stroke === stroke;
+      return {
+        edits: next,
+        past: continues ? past : [...past, { edits, mapId, stroke }],
+        future: [],
+      };
+    }
+    case 'undo': {
+      const step = past.at(-1);
+      if (!step) return history;
+      return {
+        edits: step.edits,
+        past: past.slice(0, -1),
+        future: [...future, { edits, mapId: step.mapId }],
+      };
+    }
+    case 'redo': {
+      const step = future.at(-1);
+      if (!step) return history;
+      return {
+        edits: step.edits,
+        past: [...past, { edits, mapId: step.mapId }],
+        future: future.slice(0, -1),
+      };
+    }
+    case 'reset':
+      return NEW_HISTORY;
+  }
+}

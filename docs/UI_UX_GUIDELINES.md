@@ -63,6 +63,8 @@ one name everywhere.
 | Toggle validation               | ⌘J                          | Ctrl+J                 |
 | Undo, redo                      | ⌘Z, ⇧⌘Z                     | Ctrl+Z, Ctrl+Shift+Z   |
 | Paint, fill, rectangle, pick    | P, F, R, I                  | P, F, R, I             |
+| Warps, connections              | W, N                        | W, N                   |
+| Move the focused warp           | Arrows                      | Arrows                 |
 | Show or hide collision          | C                           | C                      |
 | Move over the map, use the tool | Arrows, Enter or Space      | Arrows, Enter or Space |
 | Pick blocks with any tool       | Right-drag                  | Right-drag             |

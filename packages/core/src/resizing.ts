@@ -38,9 +38,9 @@ export function countRemovedBlocks(size: Size, margins: Margins): number {
   return size.width * size.height - kept;
 }
 
-/** Something placed on a map, such as a warp. */
+/** Something placed on a map, other than a warp. */
 export interface MapEvent {
-  readonly kind: 'warp' | 'trigger' | 'sign' | 'character';
+  readonly kind: 'trigger' | 'sign' | 'character';
   /** In steps: there are two to a block. */
   readonly position: Cell;
   readonly line: number;

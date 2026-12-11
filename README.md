@@ -5,9 +5,9 @@ A browser-based visual editor for ROM hacks built on the
 create maps, tilesets, characters, battle sprites and animations by editing the
 disassembly's source files, never a compiled ROM.
 
-**Status: CMS 1.5, collision visualization.** You can open a pokecrystal project, view
+**Status: CMS 1.6, warps and map connections.** You can open a pokecrystal project, view
 its maps as the game draws them, paint and resize them, see their
-collision, and create new ones. Edits cannot be saved yet. See the [roadmap](docs/ROADMAP.md).
+collision, edit their warps and connections, and create new ones. Edits cannot be saved yet. See the [roadmap](docs/ROADMAP.md).
 
 ## Principles
 

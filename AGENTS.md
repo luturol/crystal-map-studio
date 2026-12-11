@@ -1,6 +1,6 @@
 # Agent instructions
 
-Current phase: **CMS 1.5 (collision visualization)**. Update this line when a
+Current phase: **CMS 1.6 (warps and map connections)**. Update this line when a
 phase is approved.
 
 ## Scope

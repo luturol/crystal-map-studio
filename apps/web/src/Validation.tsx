@@ -1,10 +1,17 @@
-import type { Project } from '@crystal-map-studio/core';
+import { findLinkProblems, type Project } from '@crystal-map-studio/core';
+import { useMemo } from 'react';
+
+import { allMaps } from './mapEdits';
 
 const SEVERITY_LABELS = { error: 'Error', warning: 'Warning' } as const;
 
 export function Validation({ project }: { readonly project: Project | undefined }) {
+  const links = useMemo(
+    () => (project ? findLinkProblems(allMaps(project)) : []),
+    [project],
+  );
   if (!project) return <p>Open a project to check it for problems.</p>;
-  if (project.diagnostics.length === 0) {
+  if (project.diagnostics.length === 0 && links.length === 0) {
     return <p>No problems found in the maps and tilesets.</p>;
   }
   return (
@@ -14,6 +21,12 @@ export function Validation({ project }: { readonly project: Project | undefined 
           <span className={`severity-${severity}`}>{SEVERITY_LABELS[severity]}</span>
           <span>{message}</span>
           <code>{line === undefined ? path : `${path}:${line}`}</code>
+        </li>
+      ))}
+      {links.map(({ message }) => (
+        <li key={message}>
+          <span className="severity-warning">{SEVERITY_LABELS.warning}</span>
+          <span>{message}</span>
         </li>
       ))}
     </ul>

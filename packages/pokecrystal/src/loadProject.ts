@@ -10,6 +10,7 @@ import type {
 import { AsmDocument, parseNumber, type AsmStatement } from './asm';
 import { findIncludedFiles, readConstants } from './asmData';
 import { ProjectFormatError, type ProjectFiles } from './files';
+import { readConnections, readScriptedWarps, readWarps } from './links';
 
 /** Maps whose lighting ignores the clock. `PALETTE_AUTO` is absent: it follows it. */
 const FIXED_TIMES: Readonly<Record<string, TimeOfDay>> = {
@@ -113,6 +114,23 @@ function findMacro(
   });
 }
 
+/** Adds what is in a map's script file, as far as it can be read. */
+async function withScript(files: ProjectFiles, map: GameMap): Promise<GameMap> {
+  const path = `maps/${map.name}.asm`;
+  const bytes = await files.read(path);
+  try {
+    if (!bytes) return map;
+    const document = AsmDocument.fromBytes(bytes);
+    return {
+      ...map,
+      warps: readWarps(document),
+      scriptedWarps: readScriptedWarps(document, path),
+    };
+  } catch {
+    return map; // Not text.
+  }
+}
+
 async function loadMaps(
   files: ProjectFiles,
   sources: Sources,
@@ -133,6 +151,7 @@ async function loadMaps(
   )) {
     attributes.set(args[1] ?? '', args);
   }
+  const connections = readConnections(sources.attributes);
   const blockFiles = findIncludedFiles(sources.blocks);
 
   const groups: { id: string; line: number; maps: GameMap[] }[] = findMacro(
@@ -207,6 +226,9 @@ async function loadMaps(
       music: header[4] ?? '',
       borderBlock: attribute[2] ?? '',
       blocksPath,
+      warps: undefined, // Read below.
+      connections: connections.get(id),
+      scriptedWarps: [],
       ...(fixedTime && { fixedTime }),
     };
     group.maps.push(map);
@@ -239,7 +261,12 @@ async function loadMaps(
       }
     }),
   );
-  return groups.map(({ id, maps }) => ({ id, maps }));
+  return Promise.all(
+    groups.map(async ({ id, maps }) => ({
+      id,
+      maps: await Promise.all(maps.map((map) => withScript(files, map))),
+    })),
+  );
 }
 
 async function loadTilesets(

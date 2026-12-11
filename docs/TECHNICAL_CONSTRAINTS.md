@@ -115,6 +115,19 @@ The permission table and the constants are read from the project. The rules abov
 code, so the editor assumes them: a project that changed that code may behave differently.
 Caves have wild Pokémon on ordinary floor, which the editor does not show.
 
+## Answered in CMS 1.6
+
+| Fact                                                                                                          | Source                                     |
+| ------------------------------------------------------------------------------------------------------------- | ------------------------------------------ |
+| A warp is known by its place in its map's list, counted from 1. Deleting one renumbers the rest               | `GetDestinationWarpNumber`, `home/map.asm` |
+| Warp number -1 leads back where the player came from                                                          | `CopyWarpData`, `home/map.asm`             |
+| If two warps are in the same place, only the first works                                                      | `GetDestinationWarpNumber`                 |
+| Scripts use warp numbers in `elevfloor` and `warpmod`; `warp` uses positions                                  | `macros/scripts`                           |
+| A connection's offset is where the other map begins: to the right for north and south, down for west and east | `connection`, `data/maps/attributes.asm`   |
+| Both sides of all 142 connections in the fork agree, with opposite offsets                                    | `data/maps/attributes.asm`                 |
+| The 3 nearest rows or columns of a connected map are shown, drawn with the _current_ map's tileset            | `FillMapConnections`, `home/map.asm`       |
+| At the corners, later connections cover earlier ones                                                          | `FillMapConnections`                       |
+
 ## To research
 
 | Question                                                                      | Before       |

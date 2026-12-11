@@ -54,6 +54,8 @@ export interface ArtworkLoader {
     time: TimeOfDay,
     blocks?: Uint8Array,
   ): Promise<MapArtwork>;
+  /** @throws ProjectFormatError if the file is missing. */
+  loadBlocks(path: string): Promise<Uint8Array>;
   /** @throws ProjectFormatError if it cannot be read. The message is for the user. */
   loadCollision(tilesetId: string): Promise<TilesetCollision>;
 }
@@ -249,6 +251,7 @@ export function createArtworkLoader(
   }
 
   return {
+    loadBlocks: read,
     async loadCollision(tilesetId) {
       const tileset = project.tilesets.find(({ id }) => id === tilesetId);
       if (!tileset) throw new ProjectFormatError(`${tilesetId} could not be loaded.`);

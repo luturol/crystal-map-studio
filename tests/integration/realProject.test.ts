@@ -2,6 +2,7 @@
 import { readFile, readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 
+import { findLinkProblems } from '@crystal-map-studio/core';
 import {
   AsmDocument,
   createArtworkLoader,
@@ -44,6 +45,15 @@ describe.skipIf(!root)('a real pokecrystal checkout', () => {
       if (!events) problems.push(`${map.id}: events`);
     }
     expect(problems).toEqual([]);
+  });
+
+  it('understands every warp and connection, and finds nothing wrong', async () => {
+    const { mapGroups } = await loadProject('real', diskFiles(directory));
+    const maps = mapGroups.flatMap((group) => group.maps);
+    expect(maps.filter((map) => !map.warps || !map.connections)).toEqual([]);
+    expect(findLinkProblems(maps)).toEqual([]);
+    expect(maps.flatMap((map) => map.connections ?? []).length).toBeGreaterThan(100);
+    expect(maps.flatMap((map) => map.warps ?? []).length).toBeGreaterThan(500);
   });
 
   it('understands the collision of every block', async () => {

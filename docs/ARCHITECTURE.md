@@ -58,7 +58,7 @@ enough to design it well.
 **Engine extensions**, such as visual variants of a species, will live outside
 `packages/pokecrystal`, so standard projects can never receive nonstandard output.
 
-**State** is plain React state. Undo, in CMS 1.3, needed only one reducer.
+**State** is plain React state, with one reducer for edits and undo.
 
 **Preferences** are stored in IndexedDB and checked field by field when read. If storage
 is blocked, the application uses defaults.
@@ -68,7 +68,7 @@ is blocked, the application uses defaults.
 1. `apps/web` asks for a folder, read-only, and wraps it as `ProjectFiles`. With the File
    System Access API, files are read only as needed. Otherwise a folder input lists them
    all first.
-2. `loadProject` reads seven assembly files. `AsmDocument` keeps each file's exact text
+2. `loadProject` reads seven assembly files, and each map's script file for its warps. `AsmDocument` keeps each file's exact text
    and finds statements in it, with offsets. It does not evaluate assembly: macro bodies
    are skipped, and anything inside `IF` or `REPT` produces a warning.
 3. Entries are joined by name into `core` models. A map needs `map_const`,
@@ -101,17 +101,22 @@ Collision is read separately, so a problem with it does not prevent drawing the 
 
 ## How a map is edited
 
-Editing operations are plain functions in `packages/core`. A `BlockDocument` holds one
-block file: its original bytes, its current ones, and the edits that can be undone or
-redone. Documents belong to block files rather than maps, because maps can share a file.
-Changes made in one drag have the same stroke number, so they undo together.
+Editing operations are plain functions in `packages/core`. They never change their input.
 
-`useMapEdits`, in `apps/web`, keeps the documents in memory until the project is closed.
-Nothing is written before CMS 1.9. `withEdits` gives the project as it would be, with new
-maps and sizes; the project as it was read is never changed. Resizing also records how far
-the original blocks moved, which events will need when they are saved.
+- A `BlockDocument` holds one block file: its original bytes and its current ones.
+  Documents belong to block files rather than maps, because maps can share a file. A map
+  whose block file is too short is not editable.
+- `links.ts` edits warps and connections. One edit can change several maps: deleting a warp
+  renumbers the warps that lead to later ones, and a connection changes on both sides.
+  Resizing a map moves both along with its blocks, and records how far, which the other
+  events will need when they are saved.
 
-A map whose block file is too short is not editable.
+`Edits`, in `apps/web/src/mapEdits.ts`, is everything changed since the project was opened.
+`withEdits` gives the project as it would be; the project as read is never changed. Undo
+keeps earlier `Edits`, which share whatever did not change. It covers the whole project and
+opens the map where the change was made. Changes made in one drag undo together.
+
+Edits are kept in memory until the project is closed. Nothing is written before CMS 1.9.
 
 ## Non-destructive editing policy
 

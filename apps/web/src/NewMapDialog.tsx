@@ -7,7 +7,7 @@ import {
 import { Dialog } from '@crystal-map-studio/ui';
 import { useId, useState } from 'react';
 
-import type { NewMap } from './useMapEdits';
+import type { NewMap } from './mapEdits';
 
 /** Until it is painted, a new map is all this block, if its tileset has it. */
 const FIRST_BLOCK = 1;
@@ -114,6 +114,9 @@ export function NewMapDialog({
         music,
         borderBlock: similar?.borderBlock ?? '$00',
         blocksPath: `maps/${name}.blk`,
+        warps: [],
+        connections: [],
+        scriptedWarps: [],
         ...(fixedTime && { fixedTime }),
       },
     });

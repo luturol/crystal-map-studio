@@ -20,26 +20,6 @@ export interface Brush extends Size {
 /** New block numbers, by index into a block file. */
 export type BlockChanges = ReadonlyMap<number, number>;
 
-interface BlockEdit {
-  /** Edits with the same stroke become one step to undo. */
-  readonly stroke: number;
-  readonly before: BlockChanges;
-  readonly after: BlockChanges;
-}
-
-interface Shape {
-  readonly blocks: Uint8Array;
-  readonly size: Size;
-  readonly offset: Cell;
-}
-
-interface ResizeEdit {
-  readonly before: Shape;
-  readonly after: Shape;
-}
-
-type Edit = BlockEdit | ResizeEdit;
-
 /** One block file being edited. Never changed in place. */
 export interface BlockDocument {
   /** As in the project's file. */
@@ -50,8 +30,6 @@ export interface BlockDocument {
   readonly size: Size;
   /** How far resizing has moved the original blocks. */
   readonly offset: Cell;
-  readonly undoable: readonly Edit[];
-  readonly redoable: readonly Edit[];
 }
 
 export const createBlockDocument = (original: Uint8Array, size: Size): BlockDocument => ({
@@ -60,8 +38,6 @@ export const createBlockDocument = (original: Uint8Array, size: Size): BlockDocu
   originalSize: size,
   size,
   offset: { x: 0, y: 0 },
-  undoable: [],
-  redoable: [],
 });
 
 export const isModified = ({
@@ -77,37 +53,18 @@ export const isModified = ({
   offset.y !== 0 ||
   blocks.some((block, index) => block !== original[index]);
 
-function withBlocks(blocks: Uint8Array, changes: BlockChanges): Uint8Array {
-  const next = blocks.slice();
-  for (const [index, block] of changes) next[index] = block;
-  return next;
-}
-
 export function applyChanges(
   document: BlockDocument,
   changes: BlockChanges,
-  stroke: number,
 ): BlockDocument {
-  const { blocks, undoable } = document;
+  const { blocks } = document;
   const real = [...changes].filter(
     ([index, block]) => index in blocks && blocks[index] !== block,
   );
   if (real.length === 0) return document;
-
-  const last = undoable.at(-1);
-  const merged = last && 'stroke' in last && last.stroke === stroke ? last : undefined;
-  const before = new Map(merged?.before);
-  const after = new Map(merged?.after);
-  for (const [index, block] of real) {
-    if (!before.has(index)) before.set(index, blocks[index] ?? 0);
-    after.set(index, block);
-  }
-  return {
-    ...document,
-    blocks: withBlocks(blocks, new Map(real)),
-    undoable: [...(merged ? undoable.slice(0, -1) : undoable), { stroke, before, after }],
-    redoable: [],
-  };
+  const next = blocks.slice();
+  for (const [index, block] of real) next[index] = block;
+  return { ...document, blocks: next };
 }
 
 export function resize(
@@ -115,44 +72,12 @@ export function resize(
   margins: Margins,
   fill: number,
 ): BlockDocument {
-  const { blocks, size, offset, undoable } = document;
-  const before: Shape = { blocks, size, offset };
-  const after: Shape = {
+  const { blocks, size, offset } = document;
+  return {
+    ...document,
     blocks: resizeBlocks(blocks, size, margins, fill),
     size: resizedSize(size, margins),
     offset: { x: offset.x + margins.left, y: offset.y + margins.top },
-  };
-  return {
-    ...document,
-    ...after,
-    undoable: [...undoable, { before, after }],
-    redoable: [],
-  };
-}
-
-function change(document: BlockDocument, to: BlockChanges | Shape): Partial<Shape> {
-  return 'blocks' in to ? to : { blocks: withBlocks(document.blocks, to) };
-}
-
-export function undo(document: BlockDocument): BlockDocument {
-  const edit = document.undoable.at(-1);
-  if (!edit) return document;
-  return {
-    ...document,
-    ...change(document, edit.before),
-    undoable: document.undoable.slice(0, -1),
-    redoable: [...document.redoable, edit],
-  };
-}
-
-export function redo(document: BlockDocument): BlockDocument {
-  const edit = document.redoable.at(-1);
-  if (!edit) return document;
-  return {
-    ...document,
-    ...change(document, edit.after),
-    undoable: [...document.undoable, edit],
-    redoable: document.redoable.slice(0, -1),
   };
 }
 
