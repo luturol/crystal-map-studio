@@ -1,0 +1,109 @@
+# Architecture
+
+Crystal Map Studio is a static, client-side application in a pnpm monorepo.
+
+## Packages
+
+| Package                | Responsibility                                       | Starts in  |
+| ---------------------- | ---------------------------------------------------- | ---------- |
+| `apps/web`             | React application: workspaces, browser APIs, storage | **Exists** |
+| `packages/ui`          | Presentational editor components and design tokens   | **Exists** |
+| `packages/core`        | Domain models, editing operations, validation, undo  | **Exists** |
+| `packages/pokecrystal` | Reading and writing pokecrystal source files         | **Exists** |
+| `packages/renderer`    | Drawing maps, tilesets and palettes to pixels        | **Exists** |
+| `packages/assets`      | Asset management and conversion                      | CMS 2.1    |
+| `packages/animation`   | Frame-based animation                                | CMS 2.3    |
+
+A package is created when its first real code lands. Beside them, `tests/fixtures` holds
+a synthetic pokecrystal project, `tests/integration` tests packages against it, and
+`tests/e2e` holds the Playwright tests.
+
+## Dependency rules
+
+```mermaid
+graph TD
+  web[apps/web] --> ui[packages/ui]
+  web --> pokecrystal
+  web --> renderer
+  web --> assets
+  web --> animation
+  pokecrystal --> core
+  renderer --> core
+  assets --> core
+  animation --> core
+```
+
+Enforced by ESLint in `eslint.config.js`:
+
+1. Packages never import from `apps`.
+2. Only `apps/web` and `packages/ui` use React.
+3. `core`, `pokecrystal` and `animation` use no browser globals, so they run in tests,
+   Web Workers and Node.js alike.
+4. `packages/ui` imports no other workspace package. It receives data through props.
+5. Packages are imported through their public entry point, never `src`.
+
+## Decisions
+
+**Packages export TypeScript source.** Vite compiles it directly, so there is no build
+order or watch process. Revisit if a package is published to npm.
+
+**File access belongs to the application.** `packages/pokecrystal` reads through a small
+`ProjectFiles` interface and will return proposed changes. `apps/web` decides how bytes are read and written: the File
+System Access API, or import and export where that is unavailable.
+
+**Support for other disassemblies** means adding a sibling of `packages/pokecrystal` that
+produces `core` models. No adapter interface is defined yet: one implementation is not
+enough to design it well.
+
+**Engine extensions**, such as visual variants of a species, will live outside
+`packages/pokecrystal`, so standard projects can never receive nonstandard output.
+
+**State** is plain React state until CMS 1.3 introduces undo and shows what is needed.
+
+**Preferences** are stored in IndexedDB and checked field by field when read. If storage
+is blocked, the application uses defaults.
+
+## How a project opens
+
+1. `apps/web` asks for a folder, read-only, and wraps it as `ProjectFiles`. With the File
+   System Access API, files are read only as needed. Otherwise a folder input lists them
+   all first.
+2. `loadProject` reads seven assembly files. `AsmDocument` keeps each file's exact text
+   and finds statements in it, with offsets. It does not evaluate assembly: macro bodies
+   are skipped, and anything inside `IF` or `REPT` produces a warning.
+3. Entries are joined by name into `core` models. A map needs `map_const`,
+   `map_attributes`, `map` and a block file.
+4. Problems become diagnostics, and the rest still opens. Only a folder that cannot be a
+   project throws `ProjectFormatError`.
+
+## How a map is drawn
+
+1. `createArtworkLoader`, in `packages/pokecrystal`, reads what a map needs when it is first
+   shown: block file, metatiles, tile image, palette map and colors. It applies the game's
+   rules and returns a `MapArtwork`, which contains no pokecrystal details beyond them.
+   Files shared between maps are read once per opened project.
+2. `renderMap`, in `packages/renderer`, turns that into RGBA pixels. It has no browser
+   code, so tests check exact pixels.
+3. `MapView`, in `apps/web`, puts them on a canvas at one pixel per map pixel. CSS scales
+   it, so zooming never draws again.
+
+PNGs are decoded by our own decoder, in `packages/pokecrystal`, rather than by the browser.
+Browsers only give pixels back through a canvas, which some alter slightly to prevent
+fingerprinting. The decoder accepts only grayscale images, like pokecrystal's own.
+
+Anything missing is left transparent and counted, so one bad block does not hide a map. If
+`LoadSpecialMapPalette` was changed beyond what the editor follows, the map is drawn in
+ordinary colors with a notice.
+
+## Non-destructive editing policy
+
+Binding on every phase that writes files:
+
+1. Nothing is written without the user seeing the pending changes and confirming.
+2. Parsing keeps the original text. Edits replace only the affected ranges, so comments,
+   formatting, scripts and unrecognized macros survive byte for byte.
+3. A file that is read and not edited is never rewritten.
+4. Before writing, the file on disk is compared with what was read. If it changed, the
+   user is asked.
+5. Anything unsupported produces a message, never a guess.
+6. Species identifiers, persistent structures and save formats are never changed silently.

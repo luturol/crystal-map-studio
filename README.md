@@ -1,0 +1,43 @@
+# Crystal Map Studio
+
+A browser-based visual editor for ROM hacks built on the
+[pret/pokecrystal](https://github.com/pret/pokecrystal) disassembly. It will let you
+create maps, tilesets, characters, battle sprites and animations by editing the
+disassembly's source files, never a compiled ROM.
+
+**Status: CMS 1.2, map rendering.** You can open a pokecrystal project and view its maps as
+the game draws them. Nothing can be edited yet. See the [roadmap](docs/ROADMAP.md).
+
+## Principles
+
+- **Local-first.** Everything runs in your browser. No backend, account or upload.
+- **Non-destructive.** Source the editor does not understand is preserved, and nothing
+  is overwritten without confirmation.
+- **Standard pokecrystal first.** Features needing engine changes are optional and
+  clearly marked.
+- **Bring your own project.** No ROMs or Pokémon assets are included.
+
+## Run it
+
+You need Node.js 22.22.2 or later in the 22 line (or 24.15+) and
+[pnpm](https://pnpm.io/installation).
+
+```bash
+pnpm install
+pnpm dev
+```
+
+## Documentation
+
+- [Architecture](docs/ARCHITECTURE.md)
+- [Roadmap](docs/ROADMAP.md)
+- [Development](docs/DEVELOPMENT.md), including browser compatibility
+- [Technical constraints and risks](docs/TECHNICAL_CONSTRAINTS.md)
+- [UI/UX guidelines](docs/UI_UX_GUIDELINES.md)
+- [Contributing](CONTRIBUTING.md)
+
+## License
+
+Original code is under the [MIT License](LICENSE). Pokémon and Pokémon Crystal are
+trademarks of their respective owners. This is an unofficial fan project, not affiliated
+with or endorsed by Nintendo, Game Freak, Creatures or The Pokémon Company.

@@ -1,0 +1,17 @@
+packages:
+  - apps/*
+  - packages/*
+
+engineStrict: true
+savePrefix: ''
+
+# Refuse packages published too recently to have been vetted, rather than
+# letting pnpm add exemptions on its own.
+minimumReleaseAge: 1440
+minimumReleaseAgeStrict: true
+
+# Versions used by more than one package live here so they cannot drift.
+catalog:
+  '@types/react': 19.3.3
+  react: 19.3.1
+  react-dom: 19.3.1

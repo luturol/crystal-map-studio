@@ -1,0 +1,9 @@
+; group 0 (unused)
+	RGB 00,00,00, 00,00,00 ; morn/day
+	RGB 00,00,00, 00,00,00 ; nite
+; group 1
+	RGB 31,00,00, 20,00,00 ; morn/day
+	RGB 00,00,31, 00,00,20 ; nite
+; group 2
+	RGB 00,31,00, 00,20,00 ; morn/day
+	RGB 00,00,00, 00,00,00 ; nite

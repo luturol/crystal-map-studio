@@ -1,0 +1,17 @@
+node_modules/
+dist/
+coverage/
+playwright-report/
+test-results/
+*.tsbuildinfo
+.env*
+.DS_Store
+.idea/
+.vscode/
+
+# ROMs, saves and patches must never be committed
+*.gb
+*.gbc
+*.sav
+*.ips
+*.bps

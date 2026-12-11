@@ -1,0 +1,68 @@
+// @vitest-environment node
+import { readFile, readdir } from 'node:fs/promises';
+import { join } from 'node:path';
+
+import {
+  AsmDocument,
+  createArtworkLoader,
+  loadProject,
+} from '@crystal-map-studio/pokecrystal';
+import { renderMap } from '@crystal-map-studio/renderer';
+import { describe, expect, it } from 'vitest';
+
+import { diskFiles } from './projectFiles';
+
+// Game data cannot be committed, so this runs only where a checkout is available.
+// See docs/DEVELOPMENT.md. It only reads.
+const root = process.env['POKECRYSTAL_DIR'];
+
+describe.skipIf(!root)('a real pokecrystal checkout', () => {
+  const directory = root ?? '';
+
+  it('opens with every map and no errors', async () => {
+    const project = await loadProject('real', diskFiles(directory));
+    const constants = await readFile(
+      join(directory, 'constants/map_constants.asm'),
+      'utf8',
+    );
+    const maps = project.mapGroups.flatMap((group) => group.maps);
+    expect(project.diagnostics.filter((d) => d.severity === 'error')).toEqual([]);
+    expect(maps).toHaveLength(constants.match(/^\tmap_const /gm)?.length ?? -1);
+  });
+
+  it('draws every map completely, at every time', { timeout: 120_000 }, async () => {
+    const files = diskFiles(directory);
+    const project = await loadProject('real', files);
+    const loader = createArtworkLoader(files, project);
+    const problems: string[] = [];
+    for (const map of project.mapGroups.flatMap((group) => group.maps)) {
+      for (const time of ['morning', 'day', 'night', 'dark'] as const) {
+        const artwork = await loader.loadMap(map, time);
+        const { incompleteBlocks } = renderMap(artwork);
+        if (incompleteBlocks > 0) problems.push(`${map.id}: ${incompleteBlocks} blocks`);
+        problems.push(...artwork.notices);
+      }
+    }
+    expect(problems).toEqual([]);
+  });
+
+  it('restores every assembly file byte for byte', { timeout: 60_000 }, async () => {
+    const paths = (await readdir(directory, { recursive: true })).filter((path) =>
+      path.endsWith('.asm'),
+    );
+    expect(paths.length).toBeGreaterThan(500);
+    const changed: string[] = [];
+    for (const path of paths) {
+      const bytes = await readFile(join(directory, path));
+      const document = AsmDocument.fromBytes(bytes);
+      const exact = document.statements.every(({ args }) =>
+        args.every(
+          ({ text, start, end }) =>
+            document.text.slice(start, end).length === text.length,
+        ),
+      );
+      if (!exact || !bytes.equals(document.toBytes())) changed.push(path);
+    }
+    expect(changed).toEqual([]);
+  });
+});

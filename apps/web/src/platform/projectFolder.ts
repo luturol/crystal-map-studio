@@ -1,0 +1,103 @@
+import type { ProjectFiles } from '@crystal-map-studio/pokecrystal';
+
+export interface ProjectFolder {
+  readonly name: string;
+  readonly files: ProjectFiles;
+}
+
+// Not in TypeScript's DOM library, because only some browsers have it.
+type DirectoryPicker = (options: {
+  id: string;
+  mode: 'read' | 'readwrite';
+}) => Promise<FileSystemDirectoryHandle>;
+
+const toBytes = async (file: File) => new Uint8Array(await file.arrayBuffer());
+
+const isDomException = (error: unknown, ...names: string[]) =>
+  error instanceof DOMException && names.includes(error.name);
+
+/** Reads files as they are needed, without listing the whole folder. */
+export function folderFromHandle(root: FileSystemDirectoryHandle): ProjectFolder {
+  const directories = new Map<string, Promise<FileSystemDirectoryHandle>>();
+  const directory = (path: string): Promise<FileSystemDirectoryHandle> => {
+    if (path === '') return Promise.resolve(root);
+    const known = directories.get(path);
+    if (known) return known;
+    const slash = path.lastIndexOf('/');
+    const opening = directory(path.slice(0, Math.max(0, slash))).then((parent) =>
+      parent.getDirectoryHandle(path.slice(slash + 1)),
+    );
+    directories.set(path, opening);
+    return opening;
+  };
+
+  return {
+    name: root.name,
+    files: {
+      async read(path) {
+        const slash = path.lastIndexOf('/');
+        try {
+          const parent = await directory(path.slice(0, Math.max(0, slash)));
+          const handle = await parent.getFileHandle(path.slice(slash + 1));
+          return await toBytes(await handle.getFile());
+        } catch (error) {
+          if (isDomException(error, 'NotFoundError', 'TypeMismatchError'))
+            return undefined;
+          // Thrown for names that can never exist, such as "..".
+          if (error instanceof TypeError) return undefined;
+          throw error;
+        }
+      },
+    },
+  };
+}
+
+/** For browsers without the directory picker: files chosen with a folder input. */
+export function folderFromFileList(list: Iterable<File>): ProjectFolder | undefined {
+  const files = new Map<string, File>();
+  let name: string | undefined;
+  for (const file of list) {
+    const [folder, ...path] = file.webkitRelativePath.split('/');
+    name ??= folder;
+    files.set(path.join('/'), file);
+  }
+  if (name === undefined) return undefined;
+  return {
+    name,
+    files: {
+      async read(path) {
+        const file = files.get(path);
+        return file && toBytes(file);
+      },
+    },
+  };
+}
+
+function chooseWithInput(): Promise<ProjectFolder | undefined> {
+  return new Promise((resolve) => {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.webkitdirectory = true;
+    input.addEventListener('change', () => {
+      resolve(folderFromFileList(input.files ?? []));
+    });
+    input.addEventListener('cancel', () => {
+      resolve(undefined);
+    });
+    input.click();
+  });
+}
+
+/** Asks the user for a folder. Resolves to `undefined` if they cancel. */
+export async function chooseProjectFolder(): Promise<ProjectFolder | undefined> {
+  const { showDirectoryPicker } = window as { showDirectoryPicker?: DirectoryPicker };
+  if (!showDirectoryPicker) return chooseWithInput();
+  try {
+    return folderFromHandle(
+      await showDirectoryPicker.call(window, { id: 'project', mode: 'read' }),
+    );
+  } catch (error) {
+    if (isDomException(error, 'AbortError')) return undefined;
+    throw error;
+  }
+}

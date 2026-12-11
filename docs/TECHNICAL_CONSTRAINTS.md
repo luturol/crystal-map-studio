@@ -1,0 +1,108 @@
+# Technical constraints
+
+Read from pokecrystal source while planning CMS 1.0. The checkout was a **fork**, so
+confirm each value against upstream before code relies on it. Better still, read values
+from the user's project: forks change them.
+
+## Established from source
+
+### Maps
+
+| Fact                                                                                                                                                         | Source                                            |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------- |
+| A `.blk` file is one byte per block, so a map can address 256 blocks                                                                                         | `maps/*.blk`, `data/maps/blocks.asm`              |
+| Dimensions are in blocks, declared by `map_const`                                                                                                            | `constants/map_constants.asm`                     |
+| A map is identified by a group byte and a map byte                                                                                                           | `map_id`, `macros/scripts/maps.asm`               |
+| Several maps can share one block file; 21 Pokémon Centers do                                                                                                 | `data/maps/blocks.asm`                            |
+| Map data is spread over several files: constants, header, attributes, blocks, scripts                                                                        | Comments in `constants/map_constants.asm`         |
+| Loaded blocks share a 1300-byte buffer, with 3 blocks of padding on each side: (width + 6) × (height + 6) ≤ 1300 (inferred from the offsets in `connection`) | `wOverworldMapBlocks`, `data/maps/attributes.asm` |
+| Connections must be ordered north, south, west, east                                                                                                         | `connection`, `data/maps/attributes.asm`          |
+| Events are `warp_event`, `coord_event`, `bg_event` and `object_event`, counted by `def_*` macros                                                             | `macros/scripts/maps.asm`                         |
+| There are 16 map objects, the player among them, and 13 live object structs                                                                                  | `constants/map_object_constants.asm`              |
+
+### Tilesets
+
+| Fact                                                                                       | Source                                    |
+| ------------------------------------------------------------------------------------------ | ----------------------------------------- |
+| A tile is 8×8 pixels at 2 bits per pixel: 16 bytes, 4 colors                               | `constants/gfx_constants.asm`             |
+| A metatile is 4×4 tiles: 16 bytes, one per tile                                            | `data/tilesets/*_metatiles.bin`           |
+| The number of metatiles varies (64, 87 and 128 were seen), so derive it from the file size | `data/tilesets/`                          |
+| Each metatile has 4 collision values                                                       | `tilecoll`, `gfx/tilesets.asm`            |
+| At most 192 tiles load: $60 in each of two VRAM banks                                      | `LoadTilesetGFX`, `home/map.asm`          |
+| Each _tile_ has one of 8 background palettes, wherever it is used                          | `tilepal`, `gfx/tileset_palette_maps.asm` |
+| Animations reach only tiles in VRAM bank 0 by default                                      | `engine/tilesets/tileset_anims.asm`       |
+| Johto and Battle Tower exterior tilesets replace roof tiles by map group                   | `LoadTilesetGFX`                          |
+
+### Sprites and animation
+
+| Fact                                                                                                      | Source                                            |
+| --------------------------------------------------------------------------------------------------------- | ------------------------------------------------- |
+| Overworld sprites are walking, standing or still                                                          | `constants/sprite_data_constants.asm`             |
+| A walking sprite sheet is 16×96 pixels                                                                    | `gfx/sprites/chris.png`                           |
+| Sprite identifiers from `$e0` and `$f0` are reserved                                                      | `constants/sprite_constants.asm`                  |
+| The used-sprite list holds 32; an outdoor map group lists at most 23                                      | `SPRITE_GFX_LIST_CAPACITY`, `MAX_OUTDOOR_SPRITES` |
+| Trainer pictures are 56×56 pixels                                                                         | `gfx/trainers/`                                   |
+| Example front sprites are 56 pixels wide with frames stacked vertically; backs are 48×48; icons are 16×32 | `gfx/pokemon/`, `gfx/icons/`                      |
+| Entrance animations use `frame`, `setrepeat`, `dorepeat` and `endanim`                                    | `docs/pic_animations.md`                          |
+
+### Build
+
+| Fact                                                                 | Source           |
+| -------------------------------------------------------------------- | ---------------- |
+| The build needs RGBDS 1.0.0 or later                                 | `rgbdscheck.asm` |
+| PNGs are the source; `.2bpp` and `.lz` files are generated from them | `Makefile`       |
+
+So the editor should write PNG, `.bin`, `.blk` and assembly, and leave compression to the
+project's build. That avoids implementing the compressor at all.
+
+## Answered in CMS 1.1
+
+- **Upstream and the fork** use the same format for the files read so far. Both open with
+  every map and no errors, and all their assembly files are restored byte for byte. Forks
+  with other layouts are refused with a message naming the missing files.
+- **Syntax understood:** labels, comments, strings, line continuations and macro
+  arguments. Numbers must be literals. Everything else is only preserved.
+
+## Answered in CMS 1.2
+
+Read from the fork; every map of both the fork and upstream then drew without gaps.
+
+| Fact                                                                                                                            | Source                                            |
+| ------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------- |
+| **Block 0 is drawn as the map's border block**, so metatile 0 can never be seen. Neither project's maps use block 0             | `LoadMetatiles`, `home/map.asm`                   |
+| A tile number's bit 7 is ignored when drawing. The palette map gives the bank; tiles $60–$7f of each bank are not the tileset's | `_LoadOverworldAttrmapPals`, `LoadTilesetGFX`     |
+| The image's first 96 tiles load into bank 0, the next 96 into bank 1                                                            | `LoadTilesetGFX`, `home/map.asm`                  |
+| A palette map has 4 bits per tile number: 3 for the palette, 1 for the bank                                                     | `tilepal`, `gfx/tileset_palette_maps.asm`         |
+| Environment and time of day choose 8 palettes from `bg_tiles.pal`                                                               | `LoadMapPals`, `data/maps/environment_colors.asm` |
+| Some tilesets replace those palettes, depending on the environment too                                                          | `engine/tilesets/tileset_palettes.asm`            |
+| In `TOWN` and `ROUTE`, the map group sets roof colors 1 and 2, one pair for morning and day and one for night and dark          | `LoadMapPals`, `gfx/tilesets/roofs.pal`           |
+| Roof tiles replace tiles $0a–$12 for the tilesets compared in `LoadTilesetGFX`                                                  | `LoadMapGroupRoof`                                |
+| A map's `PALETTE_*` fixes its time of day, unless `PALETTE_AUTO`. With `PALETTE_DARK`, Flash switches to night colors           | `ReplaceTimeOfDayPals`                            |
+
+The editor does not show what changes while playing: tile animations, and blocks changed
+by map scripts. Colors are scaled from 5 to 8 bits per channel without imitating any
+particular screen.
+
+## To research
+
+| Question                                                                      | Before       |
+| ----------------------------------------------------------------------------- | ------------ |
+| Which other popular forks should be supported?                                | CMS 2.0      |
+| What happens at the upper limit of objects per map upstream?                  | CMS 1.7      |
+| How much ROM bank space do new maps and tilesets need, and where can they go? | CMS 1.4, 1.8 |
+| What must change to register a new tileset?                                   | CMS 1.8      |
+| What OAM and VRAM limits apply to sprites on screen?                          | CMS 2.4      |
+| What must change to register a sprite or trainer class?                       | CMS 2.4, 2.5 |
+| Which front sprite sizes and frame counts are valid?                          | CMS 2.6      |
+| What would an engine extension for visual variants look like?                 | CMS 2.7      |
+
+## Risks
+
+| Risk                                                         | Effect                   | Response                                                            |
+| ------------------------------------------------------------ | ------------------------ | ------------------------------------------------------------------- |
+| Assembly with macros and conditionals cannot be fully parsed | Lost or corrupt source   | Edit only recognized ranges and preserve the rest                   |
+| Forks change formats and limits                              | Invalid output           | Read limits from the project; refuse what is not recognized         |
+| Firefox and Safari cannot open folders                       | Weaker workflow          | Import and export, designed from CMS 1.1 rather than added later    |
+| ROM banks overflow                                           | Build fails after export | Validate before export; the build remains the final check           |
+| Repositories hold thousands of files                         | Slow import              | Read on demand; parse in a Web Worker if measurements call for it   |
+| Continuous testing cannot use real game data                 | Gaps in coverage         | Synthetic fixtures in CI, plus local checks against a real checkout |

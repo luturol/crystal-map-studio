@@ -1,0 +1,4 @@
+	tilecoll FLOOR, FLOOR, FLOOR, WALL
+	tilecoll FLOOR, FLOOR, FLOOR, WALL
+	tilecoll FLOOR, FLOOR, FLOOR, WALL
+	tilecoll FLOOR, FLOOR, FLOOR, WALL
