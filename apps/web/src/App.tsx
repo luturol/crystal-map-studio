@@ -10,7 +10,7 @@ import {
 import { useEffect, useMemo, useState } from 'react';
 
 import { useAssets } from './Assets';
-import { withCharacters, withNewImages } from './newCharacters';
+import { withCharacters, withNewImages, withPictures } from './newImages';
 import { Explorer } from './Explorer';
 import { Inspector } from './Inspector';
 import { detectFolderAccess } from './platform/capabilities';
@@ -28,7 +28,14 @@ import { ResizeMapDialog } from './ResizeMapDialog';
 import { SaveDialog } from './SaveDialog';
 import { Stage } from './Stage';
 import { usePreferences } from './usePreferences';
-import { allMaps, createMap, removeMap, resizeMaps } from './mapEdits';
+import {
+  allMaps,
+  createMap,
+  NO_EDITS,
+  removeMap,
+  resizeMaps,
+  withEdits,
+} from './mapEdits';
 import { useMapEdits } from './useMapEdits';
 import { useProject } from './useProject';
 import { Validation } from './Validation';
@@ -84,17 +91,27 @@ export function App({
   const [tilesetId, setTilesetId] = useState<string>();
   const [assetPath, setAssetPath] = useState<string>();
   const [characterId, setCharacterId] = useState<string>();
+  const [trainerId, setTrainerId] = useState<string>();
   const sourceAssets = useAssets(files, source);
 
   const edits = useMapEdits(source);
-  const { newCharacters, characterPalettes } = edits;
-  const assets = useMemo(
-    () => withCharacters(sourceAssets, newCharacters, characterPalettes),
-    [sourceAssets, newCharacters, characterPalettes],
-  );
+  const { newCharacters, characterPalettes, newPictures, trainerPictures } = edits;
+  const assets = useMemo(() => {
+    const list = withCharacters(sourceAssets, newCharacters, characterPalettes);
+    if (!source || trainerPictures.size + newPictures.length === 0) return list;
+    const { trainers } = withEdits(source, { ...NO_EDITS, trainerPictures });
+    return withPictures(list, newPictures, trainers);
+  }, [
+    source,
+    sourceAssets,
+    newCharacters,
+    characterPalettes,
+    newPictures,
+    trainerPictures,
+  ]);
   const filesWithNew = useMemo(
-    () => files && withNewImages(files, newCharacters),
-    [files, newCharacters],
+    () => files && withNewImages(files, newCharacters, newPictures),
+    [files, newCharacters, newPictures],
   );
   const { project, documents, newMaps } = edits;
   const unsaved = edits.unsaved.files.size;
@@ -123,6 +140,7 @@ export function App({
       setTilesetId(undefined);
       setAssetPath(undefined);
       setCharacterId(undefined);
+      setTrainerId(undefined);
     });
   };
   const closeNow = () => {
@@ -156,7 +174,9 @@ export function App({
         ? { id: assetPath, select: setAssetPath }
         : workspace.id === 'characters'
           ? { id: characterId, select: setCharacterId }
-          : { id: tilesetId, select: setTilesetId };
+          : workspace.id === 'trainers'
+            ? { id: trainerId, select: setTrainerId }
+            : { id: tilesetId, select: setTilesetId };
   const mapCount = project?.mapGroups.flatMap(({ maps }) => maps).length;
 
   /** Undoes or redoes, showing the map where it happens. */
@@ -164,6 +184,11 @@ export function App({
     const place = type === 'undo' ? edits.undoPlace : edits.redoPlace;
     if (!place || !project) return;
     edits.dispatch({ type });
+    if (place.kind === 'trainer') {
+      setWorkspaceId('trainers');
+      setTrainerId(place.id);
+      return;
+    }
     if (place.kind === 'character') {
       setWorkspaceId('characters');
       setCharacterId(place.id);
@@ -380,6 +405,8 @@ export function App({
             asset={asset}
             characterId={characterId}
             onSelectCharacter={setCharacterId}
+            trainerId={trainerId}
+            onSelectTrainer={setTrainerId}
             onOpenAsset={(path) => {
               if (path !== undefined) setWorkspaceId('assets');
               setAssetPath(path);

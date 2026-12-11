@@ -101,6 +101,7 @@ export function readScript(document: AsmDocument, path: string): MapScript {
   const labels: ScriptLabel[] = [];
   const scenes: string[] = [];
   const mentions: { name: string; line: number }[] = [];
+  const trainerClasses = new Set<string>();
   const names = new Set(characterNames(document.statements));
   for (const { labels: found, name, args, line } of document.statements) {
     const kind = LABEL_KINDS[name] ?? (NOT_SCRIPTS.test(name) ? undefined : 'script');
@@ -110,10 +111,11 @@ export function readScript(document: AsmDocument, path: string): MapScript {
     }
     if (name === 'scene_script' && args[1]) scenes.push(args[1].text);
     if (name === 'scene_const' && args[0]) scenes.push(args[0].text);
+    if (/^(trainer|loadtrainer)$/.test(name) && args[0]) trainerClasses.add(args[0].text);
     if (name === 'const') continue;
     for (const { text } of args) {
       if (names.has(text)) mentions.push({ name: text, line });
     }
   }
-  return { path, labels, scenes, mentions };
+  return { path, labels, scenes, trainerClasses: [...trainerClasses], mentions };
 }

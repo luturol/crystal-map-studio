@@ -9,7 +9,9 @@ import {
   prepareImage,
 } from '@crystal-map-studio/assets';
 import {
+  classNameProblem,
   findOutdoorProblems,
+  tooWide,
   findEventProblems,
   findLinkProblems,
   shiftLinks,
@@ -142,6 +144,24 @@ describe.skipIf(!root)('a real pokecrystal checkout', () => {
     expect(project.sprites.length).toBeGreaterThan(90);
     expect(project.sprites.filter(({ imagePath }) => !imagePath)).toEqual([]);
     expect(findOutdoorProblems(project)).toEqual([]);
+  });
+
+  it('reads every class of trainer', async () => {
+    const { trainers, glyphs } = await loadProject('real', diskFiles(directory));
+    expect(trainers.length).toBeGreaterThan(60);
+    for (const { id, name, imagePath, trainers: names } of trainers) {
+      expect([id, imagePath, names.length > 0]).toEqual([
+        id,
+        expect.stringMatching(/^gfx\/trainers\/\w+\.png$/),
+        true,
+      ]);
+      expect([id, classNameProblem(name ?? '', glyphs)]).toEqual([id, undefined]);
+    }
+    expect(
+      trainers
+        .map((one) => [one.id, tooWide(one, glyphs)])
+        .filter(([, wide]) => wide?.length),
+    ).toEqual([]);
   });
 
   it('understands every animation, and plays each to its end', async () => {

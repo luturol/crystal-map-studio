@@ -8,6 +8,7 @@ import type {
 import { useState } from 'react';
 
 import { TilesetStudio } from './TilesetStudio';
+import { TrainerStudio } from './TrainerStudio';
 import { CharacterStudio } from './CharacterStudio';
 import { AssetGallery } from './Assets';
 import { AssetView } from './AssetView';
@@ -31,6 +32,8 @@ export interface StageProps {
   readonly asset: Asset | undefined;
   readonly characterId: string | undefined;
   readonly onSelectCharacter: (id: string | undefined) => void;
+  readonly trainerId: string | undefined;
+  readonly onSelectTrainer: (id: string | undefined) => void;
   readonly onOpenAsset: (path: string | undefined) => void;
   readonly loading: boolean;
   readonly error: string | undefined;
@@ -113,13 +116,17 @@ export function Stage(props: StageProps) {
   const gallery = ready && project && workspace.id === 'assets' && props.files;
   const characters =
     ready && project && workspace.id === 'characters' ? props.files : undefined;
+  const trainers =
+    ready && project && workspace.id === 'trainers' ? props.files : undefined;
   const closeAsset = () => {
     if (props.asset) setAssetCategory(props.asset.category);
     props.onOpenAsset(undefined);
   };
   return (
     <div
-      className={drawn || studio || gallery || characters ? 'stage stage-map' : 'stage'}
+      className={
+        drawn || studio || gallery || characters || trainers ? 'stage stage-map' : 'stage'
+      }
       id="workspace"
       role="tabpanel"
       aria-labelledby={`tab-${workspace.id}`}
@@ -169,6 +176,18 @@ export function Stage(props: StageProps) {
           edits={edits}
           selectedId={props.characterId}
           onSelect={props.onSelectCharacter}
+          onOpenAsset={props.onOpenAsset}
+          onOpenMap={props.onOpenMap}
+        />
+      ) : ready && project && edits.source && trainers ? (
+        <TrainerStudio
+          project={project}
+          source={edits.source}
+          files={trainers}
+          assets={props.assets}
+          edits={edits}
+          selectedId={props.trainerId}
+          onSelect={props.onSelectTrainer}
           onOpenAsset={props.onOpenAsset}
           onOpenMap={props.onOpenMap}
         />

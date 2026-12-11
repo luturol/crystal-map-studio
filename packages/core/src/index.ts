@@ -1,3 +1,13 @@
+export {
+  classNameProblem,
+  MAX_CLASS_NAME,
+  NAME_CODES,
+  shownText,
+  shownWidth,
+  TEXT_WIDTH,
+  tooWide,
+  type TrainerClass,
+} from './trainers';
 export type { AnimationCommand } from './animation';
 export {
   arrangeSprites,

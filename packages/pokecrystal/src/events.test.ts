@@ -109,6 +109,7 @@ describe('readScript', () => {
         { name: 'TownHiddenEther', kind: 'hidden item' },
       ],
       scenes: ['SCENE_TOWN_MEET'],
+      trainerClasses: [],
       mentions: [{ name: 'TOWN_LASS', line: 17 }],
     });
   });

@@ -222,6 +222,17 @@ Durations and repeats were confirmed by timing them in an emulator.
 | Only the first 128 tiles, with the player's, have their steps loaded too: the player and nine others                                                      | `ArrangeUsedSprites`, `GetUsedSprite`                        |
 | The second table has 128 tiles, but a sprite that fills its last one gets garbage instead                                                                 | `jr c, .quit` in `ArrangeUsedSprites`; seen in an emulator   |
 
+## Answered in CMS 2.5
+
+| Fact                                                                                                                                                                                                      | Source                                                           |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
+| A class of trainer has its picture in `TrainerPicPointers` and its colors in `TrainerPalettes`, so both have to change together. The first colors are the player's, and Falkner's are also Kris's         | `GetTrainerPic`, `data/trainers/palettes.asm`                    |
+| Pictures have to be in a "Pics" section. "Pics 20" has none upstream                                                                                                                                      | `FixPicBank`, `engine/gfx/load_pics.asm`; built                  |
+| A trainer's picture whose colors are not used breaks the build: make has no reason to create its `.gbcpal`, and converts it as a gray image instead. The editor takes such pictures out of `gfx/pics.asm` | `gfx/trainers/%.2bpp` in `Makefile`; built                       |
+| The names of classes have at most 12 characters                                                                                                                                                           | `list_start` in `data/trainers/class_names.asm`                  |
+| Battles show the rival's own name for `RIVAL1` and `RIVAL2`                                                                                                                                               | `PlaceEnemysName`, `home/text.asm`                               |
+| The picture is 7×7 tiles, at column 12 of the top row                                                                                                                                                     | `hlcoord 12, 0` in `engine/battle/core.asm`; seen in an emulator |
+
 ## To research
 
 | Question                                                      | Before        |

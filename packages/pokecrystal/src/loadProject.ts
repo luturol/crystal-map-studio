@@ -15,6 +15,7 @@ import { ProjectFormatError, type ProjectFiles } from './files';
 import { readEquates } from './collision';
 import { readEvents, readScript } from './events';
 import { readConnections, readScriptedWarps, readWarps } from './links';
+import { loadGlyphs, loadTrainers } from './trainers';
 import { readOutdoorSprites, readSpriteEntries } from './sprites';
 
 /** Maps whose lighting ignores the clock. `PALETTE_AUTO` is absent: it follows it. */
@@ -441,6 +442,8 @@ export async function loadProject(name: string, files: ProjectFiles): Promise<Pr
     maxOutdoorSprites: await loadMaxOutdoorSprites(files),
     mapGroups,
     sprites: await loadSprites(files),
+    trainers: await loadTrainers(files),
+    glyphs: await loadGlyphs(files),
     tilesets,
     diagnostics: list,
   };

@@ -19,6 +19,7 @@ describe('loadAssets', () => {
       ['pokemon', 'cat back', 'gfx/pokemon/cat/back.png', 'color'],
       ['pokemon', 'cat front', 'gfx/pokemon/cat/front.png', 'color'],
       ['palettes', 'character colors', 'gfx/overworld/npc_sprites.pal', 'palette'],
+      ['trainers', 'fan', 'gfx/trainers/fan.png', 'color'],
       ['characters', 'girl', 'gfx/sprites/girl.png', 'gray'],
       ['tilesets', 'grass', 'gfx/tilesets/grass.png', 'gray'],
       ['trainers', 'hiker', 'gfx/trainers/hiker.png', 'color'],

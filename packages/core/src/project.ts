@@ -1,4 +1,5 @@
 import type { CharacterSprite } from './characters';
+import type { TrainerClass } from './trainers';
 import type { Links, ScriptedWarp } from './links';
 
 export interface ScriptLabel {
@@ -11,6 +12,8 @@ export interface MapScript {
   readonly path: string;
   readonly labels: readonly ScriptLabel[];
   readonly scenes: readonly string[];
+  /** The classes of trainers that are fought there. */
+  readonly trainerClasses: readonly string[];
   /** Where scripts use the map's characters, by name. */
   readonly mentions: readonly { readonly name: string; readonly line: number }[];
 }
@@ -80,6 +83,9 @@ export interface Project {
   readonly sprites: readonly CharacterSprite[];
   /** How many sprites the game reads from each group's list. */
   readonly maxOutdoorSprites: number;
+  readonly trainers: readonly TrainerClass[];
+  /** What the game's font has. Empty if that is not known. */
+  readonly glyphs: readonly string[];
   readonly tilesets: readonly Tileset[];
   readonly diagnostics: readonly Diagnostic[];
 }

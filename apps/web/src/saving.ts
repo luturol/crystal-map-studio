@@ -15,7 +15,14 @@ import {
 } from '@crystal-map-studio/pokecrystal';
 
 import { knownImage } from './imageEdits';
-import { allMaps, eventLimits, withEdits, type Edits } from './mapEdits';
+import {
+  allMaps,
+  eventLimits,
+  findUnsaved,
+  usedPictures,
+  withEdits,
+  type Edits,
+} from './mapEdits';
 import { changedTilesetFiles, tilesetOverrides } from './tilesetEdits';
 
 const only = <T>(files: ReadonlyMap<string, T>, paths: ReadonlySet<string>) =>
@@ -27,17 +34,25 @@ export async function planSave(
   project: Project,
   edits: Edits,
 ): Promise<FileChange[]> {
+  const saved = findUnsaved(project, edits).files;
   const images = await Promise.all(
-    Array.from(edits.images, async ([path, { current }]) => {
-      // While drawing they are not compressed, which would take time.
-      const image = knownImage(current);
-      return [path, image ? await encodePng(image) : current] as const;
-    }),
+    Array.from(edits.images)
+      .filter(([path]) => saved.has(path))
+      .map(async ([path, { current }]) => {
+        // While drawing they are not compressed, which would take time.
+        const image = knownImage(current);
+        return [path, image ? await encodePng(image) : current] as const;
+      }),
   );
   const newImages = await Promise.all(
-    edits.newCharacters.map(async ({ sprite, image }) => {
+    [
+      ...edits.newCharacters.map(
+        ({ sprite, image }) => [sprite.imagePath, image] as const,
+      ),
+      ...usedPictures(edits).map(({ imagePath, image }) => [imagePath, image] as const),
+    ].map(async ([path, image]) => {
       const known = knownImage(image);
-      return [sprite.imagePath, known ? await encodePng(known) : image] as const;
+      return [path, known ? await encodePng(known) : image] as const;
     }),
   );
   const newPaths = new Set(edits.newMaps.map(({ map }) => map.blocksPath));

@@ -6,6 +6,7 @@ Follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- CMS 2.5: change the names and pictures of trainers, and preview them as in battle.
 - CMS 2.4: create characters, change their palettes, and choose which ones towns and routes
   load.
 - CMS 2.3: play the animations of characters and Pokémon, and edit those of Pokémon.

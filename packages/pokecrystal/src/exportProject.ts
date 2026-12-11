@@ -19,6 +19,7 @@ import { alignLists, AsmEditor, editStatements } from './asmEdit';
 import { ProjectFormatError, type ProjectFiles } from './files';
 import { loadProject } from './loadProject';
 import { readColors } from './palettes';
+import { classNames, classPalettes, picturePointers, TRAINER_PATHS } from './trainers';
 
 export interface ProjectChanges {
   /** As the files have it. */
@@ -549,6 +550,106 @@ async function editSprites(
   }
 }
 
+/** Where most projects have room for more pictures, as upstream. */
+const ROOMY_SECTION = '"Pics 20"';
+
+/** Adds a picture of trainers to the project's list. */
+async function addPicture(
+  workspace: Workspace,
+  files: ProjectFiles,
+  label: string,
+  imagePath: string,
+): Promise<void> {
+  const editor = await workspace.edit(TRAINER_PATHS.pictures);
+  const { statements } = editor.document;
+  const isTaken =
+    (await files.read(imagePath)) !== undefined ||
+    statements.some(({ labels }) => labels.includes(label));
+  if (isTaken) {
+    throw new ProjectFormatError(
+      `The project already has ${imagePath} or ${label}. Undo adding that picture, and add it again.`,
+    );
+  }
+  // Pictures have to be in these sections: see FixPicBank, in engine/gfx/load_pics.asm.
+  const sections = statements.filter(
+    ({ name, args }) => name === 'SECTION' && /^"Pics\b/.test(args[0]?.text ?? ''),
+  );
+  const section =
+    sections.find(({ args }) => args[0]?.text === ROOMY_SECTION) ?? sections.at(-1);
+  if (!section) {
+    throw new ProjectFormatError(
+      `${imagePath} cannot be added, because ${TRAINER_PATHS.pictures} has no section for pictures.`,
+    );
+  }
+  editor.insertAfter(
+    section,
+    `\n${label}: INCBIN "${imagePath.replace(/\.png$/, '.2bpp.lz')}"`,
+  );
+}
+
+async function editTrainers(
+  workspace: Workspace,
+  files: ProjectFiles,
+  before: Project,
+  after: Project,
+): Promise<void> {
+  /** The files with new colors, by number of class. */
+  const colors = new Map<number, string>();
+  const old = new Map(before.trainers.map((trainer) => [trainer.id, trainer]));
+  const pictures = new Set(before.trainers.map(({ picture }) => picture));
+  for (const { id, number, name, picture, imagePath } of after.trainers) {
+    const known = old.get(id);
+    if (!known) continue;
+    if (name !== undefined && known.name !== name) {
+      const editor = await workspace.edit(TRAINER_PATHS.names);
+      const statement = classNames(editor.document)[number - 1];
+      if (!statement) throw new Error(`No name for ${id}`);
+      editor.replaceArgument(statement, 0, `"${name}"`);
+    }
+    if (known.picture === picture || imagePath === undefined) continue;
+    if (!pictures.has(picture)) {
+      pictures.add(picture);
+      await addPicture(workspace, files, picture, imagePath);
+    }
+    const pointers = await workspace.edit(TRAINER_PATHS.pointers);
+    const pointer = picturePointers(pointers.document)[number - 1];
+    if (!pointer) throw new Error(`No picture for ${id}`);
+    pointers.replaceArgument(pointer, 0, picture);
+    // Colors are not part of the picture.
+    const palettes = await workspace.edit(TRAINER_PATHS.palettes);
+    const list = classPalettes(palettes.document);
+    const palette = list[number];
+    if (!palette || list.length !== before.trainers.length + 1) {
+      throw new ProjectFormatError(
+        `The picture of ${id} cannot be changed, because ${TRAINER_PATHS.palettes} does not match the classes of trainers.`,
+      );
+    }
+    const file = imagePath.replace(/\.png$/, '.gbcpal');
+    palettes.replaceArgument(palette, 0, `"${file}"`);
+    colors.set(number, `"${file}"`);
+  }
+  if (colors.size === 0) return;
+
+  // The build makes a trainer's picture only if its colors are used too, so one that no
+  // class has any more would break it. Its PNG stays.
+  const list = classPalettes((await workspace.edit(TRAINER_PATHS.palettes)).document);
+  const usedColors = new Set(
+    list.map(({ args }, index) => colors.get(index) ?? args[0]?.text),
+  );
+  const usedPictures = new Set(after.trainers.map(({ picture }) => picture));
+  const editor = await workspace.edit(TRAINER_PATHS.pictures);
+  for (const { picture, imagePath } of new Map(
+    before.trainers.map((trainer) => [trainer.picture, trainer]),
+  ).values()) {
+    if (usedPictures.has(picture) || imagePath === undefined) continue;
+    if (usedColors.has(`"${imagePath.replace(/\.png$/, '.gbcpal')}"`)) continue;
+    const statement = editor.document.statements.find(({ labels }) =>
+      labels.includes(picture),
+    );
+    if (statement) editor.removeLine(statement);
+  }
+}
+
 function editCollision(editor: AsmEditor, names: readonly string[], path: string): void {
   const { statements } = editor.document;
   const short = names.map((name) => name.replace(/^COLL_/, ''));
@@ -642,6 +743,12 @@ const essence = (project: Project) => ({
     number,
     ...Object.entries(sprite).toSorted(([a], [b]) => a.localeCompare(b)),
   ]),
+  trainers: project.trainers.map(({ id, name, picture, imagePath }) => [
+    id,
+    name,
+    picture,
+    imagePath,
+  ]),
   groups: project.mapGroups.map(({ id, outdoorSprites, maps }) => ({
     id,
     outdoorSprites,
@@ -730,6 +837,7 @@ export async function planExport(
     );
   }
   await editSprites(workspace, files, before, after);
+  await editTrainers(workspace, files, before, after);
   for (const [path, names] of collisions) {
     editCollision(await workspace.edit(path), names, path);
   }

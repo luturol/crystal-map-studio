@@ -13,12 +13,13 @@ const TREE_LABELS = {
   tilesets: 'Tilesets',
   assets: 'Images',
   characters: 'Characters',
+  trainers: 'Trainers',
 } as const;
 
 function buildNodes(
   project: Project,
   assets: readonly Asset[],
-  kind: 'maps' | 'tilesets' | 'assets' | 'characters',
+  kind: 'maps' | 'tilesets' | 'assets' | 'characters' | 'trainers',
   query: string,
   modified: Unsaved,
   edits: Edits,
@@ -35,6 +36,19 @@ function buildNodes(
         ...([metatilesPath, collisionPath, paletteMapPath].some(
           (path) => path !== undefined && modified.files.has(path),
         ) && { note: 'edited' }),
+      }));
+  }
+  if (kind === 'trainers') {
+    return project.trainers
+      .filter(({ id, name, trainers }) =>
+        matches(id, readable(id), name ?? '', ...trainers),
+      )
+      .map(({ id, imagePath }) => ({
+        id,
+        label: readable(id),
+        ...((edits.trainerNames.has(id) ||
+          edits.trainerPictures.has(id) ||
+          modified.files.has(imagePath ?? '')) && { note: 'edited' }),
       }));
   }
   if (kind === 'characters') {

@@ -9,7 +9,10 @@ import { describe, expect, it } from 'vitest';
 import {
   allMaps,
   createMap,
+  addTrainerPicture,
   createCharacter,
+  editTrainerName,
+  editTrainerPicture,
   editAnimation,
   editCharacterPalette,
   editOutdoorSprites,
@@ -52,6 +55,8 @@ const PROJECT: Project = {
   maxCharacters: 15,
   maxOutdoorSprites: 23,
   sprites: [],
+  trainers: [],
+  glyphs: [],
   tilesets: [],
   diagnostics: [],
   mapGroups: [
@@ -259,6 +264,50 @@ describe('findUnsaved', () => {
       ],
     );
     expect(files(removeCharacter(one, 'SPRITE_3'))).toEqual([]);
+  });
+
+  it('includes trainers, and only the new pictures that they have', () => {
+    const project = {
+      ...PROJECT,
+      trainers: [
+        {
+          id: 'FAN',
+          number: 1,
+          name: 'FAN',
+          picture: 'FanPic',
+          imagePath: 'fan.png',
+          paletteLabel: undefined,
+          trainers: [],
+        },
+      ],
+    };
+    const files = (edits: Edits) => [...findUnsaved(project, edits).files];
+    const start = NEW_HISTORY.edits;
+
+    const named = editTrainerName(start, project, 'FAN', 'CLUB');
+    expect(files(named)).toEqual(['data/trainers/class_names.asm']);
+    expect(withEdits(project, named).trainers[0]?.name).toBe('CLUB');
+    expect(files(editTrainerName(named, project, 'FAN', 'FAN'))).toEqual([]);
+
+    const image = new Uint8Array();
+    const added = addTrainerPicture(start, project, 'FAN', {
+      picture: 'NewPic',
+      imagePath: 'new.png',
+      image,
+    });
+    expect(files(added)).toEqual([
+      'new.png',
+      'gfx/pics.asm',
+      'data/trainers/pic_pointers.asm',
+      'data/trainers/palettes.asm',
+    ]);
+    expect(withEdits(project, added).trainers[0]?.imagePath).toBe('new.png');
+    const drawn = replaceImage(added, 'new.png', image, new Uint8Array([1]));
+    const back = editTrainerPicture(drawn, project, 'FAN', {
+      picture: 'FanPic',
+      imagePath: 'fan.png',
+    });
+    expect(files(back)).toEqual([]);
   });
 
   it('includes animations, until they are as they were', () => {

@@ -117,6 +117,19 @@ another character there. The game has little memory for them, so:
 - **no steps** means that the character glides when it walks.
 - **no room** means that it would look broken. Saving is not possible until you fix it.
 
+## Trainers
+
+The **Trainers** tab shows each class of trainer as a battle with it begins.
+
+- **Name in battle** is what comes before the trainer's own name.
+- **Picture** can be that of another class. Its colors come with it.
+- **Use a copy** gives the class a picture of its own, to draw on without changing others.
+- **Use a new PNG…** takes a picture of 56 × 56 pixels, in white, black and two other colors.
+
+A picture that no class has any more is taken out of the game when you save, but its PNG
+stays in the project's folder. New pictures go to the section "Pics 20" of `gfx/pics.asm`,
+which has room for about a dozen. Creating classes is not possible yet.
+
 ## Save and build
 
 1. Choose **File → Save changes…** (⌘S or Ctrl+S) and look over the changes.

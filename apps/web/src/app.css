@@ -980,3 +980,52 @@
 .character-facts > .cms-link {
   margin-left: var(--space-3);
 }
+
+/* As the game shows it, whatever the theme. */
+.battle-screen {
+  position: relative;
+  width: 320px;
+  height: 288px;
+  overflow: hidden;
+  font-family: ui-monospace, monospace;
+  font-size: 15px;
+  line-height: 32px;
+  color: #000;
+  background: #fff;
+  border: 1px solid var(--line-strong);
+}
+
+.battle-screen .frame {
+  position: absolute;
+  top: 0;
+  left: 192px;
+}
+
+.battle-screen p {
+  position: absolute;
+  right: 4px;
+  bottom: 4px;
+  left: 4px;
+  height: 88px;
+  padding: 8px 12px;
+  margin: 0;
+  white-space: pre;
+  border: 2px solid #000;
+  border-radius: 4px;
+}
+
+.trainer-preview {
+  flex: none;
+  width: 322px;
+}
+
+.trainer-actions {
+  display: flex;
+  gap: var(--space-3);
+  align-items: center;
+  margin-top: var(--space-2);
+}
+
+.trainer-actions .cms-link {
+  align-self: center;
+}

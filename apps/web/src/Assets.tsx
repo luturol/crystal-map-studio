@@ -135,6 +135,8 @@ function PaletteColors({
 }
 
 interface ThumbnailProps {
+  /** Instead of the image's. */
+  readonly name?: string;
   readonly asset: Asset;
   readonly files: ProjectFiles;
   readonly replaced: Uint8Array | undefined;
@@ -142,7 +144,14 @@ interface ThumbnailProps {
   readonly onOpen: () => void;
 }
 
-function Thumbnail({ asset, files, replaced, isEdited, onOpen }: ThumbnailProps) {
+export function Thumbnail({
+  name,
+  asset,
+  files,
+  replaced,
+  isEdited,
+  onOpen,
+}: ThumbnailProps) {
   const ref = useRef<HTMLButtonElement>(null);
   const [seen, setSeen] = useState(false);
   useEffect(() => {
@@ -175,7 +184,7 @@ function Thumbnail({ asset, files, replaced, isEdited, onOpen }: ThumbnailProps)
         {bytes === null && 'Missing'}
       </span>
       <span>
-        {asset.name}
+        {name ?? asset.name}
         {isEdited && ' (edited)'}
       </span>
     </button>

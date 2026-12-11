@@ -332,6 +332,93 @@ describe('planExport', () => {
     });
   });
 
+  describe('with trainers', () => {
+    const edit =
+      (changes: Partial<Project['trainers'][number]>) =>
+      (project: Project): Project => ({
+        ...project,
+        trainers: project.trainers.map((one) =>
+          one.id === 'FAN' ? { ...one, ...changes } : one,
+        ),
+      });
+    const NEW = { picture: 'Fan_2Pic', imagePath: 'gfx/trainers/fan_2.png' };
+
+    it('changes a name', async () => {
+      const changes = await plan(edit({ name: '<PKMN> FAN' }));
+      expect(paths(changes)).toEqual(['data/trainers/class_names.asm']);
+      expect(text(changes, 'data/trainers/class_names.asm')).toBe(
+        source('data/trainers/class_names.asm').replace('#FAN', '<PKMN> FAN'),
+      );
+    });
+
+    it('changes a picture, with its colors', async () => {
+      const changes = await plan(
+        edit({ picture: 'HikerPic', imagePath: 'gfx/trainers/hiker.png' }),
+      );
+      expect(paths(changes)).toEqual([
+        'data/trainers/palettes.asm',
+        'data/trainers/pic_pointers.asm',
+        'gfx/pics.asm',
+      ]);
+      // It would not be built any more.
+      expect(text(changes, 'gfx/pics.asm')).toBe(
+        source('gfx/pics.asm').replace(/^FanPic.*\n/m, ''),
+      );
+      expect(text(changes, 'data/trainers/pic_pointers.asm')).toBe(
+        source('data/trainers/pic_pointers.asm').replace('FanPic', 'HikerPic'),
+      );
+      expect(text(changes, 'data/trainers/palettes.asm')).toBe(
+        source('data/trainers/palettes.asm').replace('fan.gbcpal', 'hiker.gbcpal'),
+      );
+    });
+
+    it('adds a picture', async () => {
+      const changes = await plan(edit(NEW), {
+        binaries: new Map([[NEW.imagePath, new Uint8Array([1])]]),
+      });
+      expect(paths(changes)).toEqual([
+        'data/trainers/palettes.asm',
+        'data/trainers/pic_pointers.asm',
+        'gfx/pics.asm',
+        NEW.imagePath,
+      ]);
+      expect(text(changes, 'gfx/pics.asm')).toBe(
+        source('gfx/pics.asm')
+          .replace(/^FanPic.*\n/m, '')
+          .replace(
+            'SECTION "Pics 20", ROMX\n',
+            'SECTION "Pics 20", ROMX\n\nFan_2Pic: INCBIN "gfx/trainers/fan_2.2bpp.lz"\n',
+          ),
+      );
+    });
+
+    it('keeps a picture whose colors are still used', async () => {
+      const changes = await plan((project) => ({
+        ...project,
+        trainers: project.trainers.map((one) =>
+          one.id === 'HIKER'
+            ? { ...one, picture: 'FanPic', imagePath: 'gfx/trainers/fan.png' }
+            : one,
+        ),
+      }));
+      // As the player's, in the first place.
+      expect(text(changes, 'data/trainers/palettes.asm')).toContain('hiker.gbcpal');
+      expect(paths(changes)).not.toContain('gfx/pics.asm');
+    });
+
+    it('does not overwrite a picture', async () => {
+      await expect(
+        plan(edit(NEW), {}, { [NEW.imagePath]: new Uint8Array([1]) }),
+      ).rejects.toThrow('already has gfx/trainers/fan_2.png');
+    });
+
+    it('does not guess which colors are whose', async () => {
+      await expect(
+        plan(edit(NEW), {}, { 'data/trainers/palettes.asm': 'TrainerPalettes:\n' }),
+      ).rejects.toThrow('does not match the classes of trainers');
+    });
+  });
+
   it('changes an animation', async () => {
     const path = 'gfx/pokemon/cat/anim.asm';
     const changes = await plan((project) => project, {

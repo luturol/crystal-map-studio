@@ -26,6 +26,12 @@ export const WORKSPACES = [
     phase: 'CMS 2.4',
   },
   {
+    id: 'trainers',
+    label: 'Trainers',
+    summary: 'Choose what each class of trainer looks like in battle.',
+    phase: 'CMS 2.5',
+  },
+  {
     id: 'pokemon',
     label: 'Pokémon',
     summary: 'Edit front, back and icon sprites, palettes and entrance animations.',

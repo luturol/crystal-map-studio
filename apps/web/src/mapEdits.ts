@@ -47,6 +47,22 @@ export interface Edits {
   readonly characterPalettes: ReadonlyMap<string, string>;
   /** Sprites of outdoor maps, by the name of their list. */
   readonly outdoorSprites: ReadonlyMap<string, readonly string[]>;
+  /** By class of trainer. */
+  readonly trainerNames: ReadonlyMap<string, string>;
+  readonly trainerPictures: ReadonlyMap<string, TrainerPicture>;
+  /** Saved only if a class of trainer has them. */
+  readonly newPictures: readonly NewPicture[];
+}
+
+export interface TrainerPicture {
+  /** Its label. */
+  readonly picture: string;
+  readonly imagePath: string;
+}
+
+export interface NewPicture extends TrainerPicture {
+  /** A PNG, before any drawing. */
+  readonly image: Uint8Array;
 }
 
 export interface NewCharacter {
@@ -81,6 +97,9 @@ export const NO_EDITS: Edits = {
   newCharacters: [],
   characterPalettes: new Map(),
   outdoorSprites: new Map(),
+  trainerNames: new Map(),
+  trainerPictures: new Map(),
+  newPictures: [],
 };
 
 export const allMaps = (project: Project): GameMap[] =>
@@ -124,6 +143,11 @@ export function withEdits(project: Project, edits: Edits): Project {
         palette: edits.characterPalettes.get(sprite.id) ?? sprite.palette,
       }),
     ),
+    trainers: project.trainers.map((trainer) => ({
+      ...trainer,
+      ...edits.trainerPictures.get(trainer.id),
+      name: edits.trainerNames.get(trainer.id) ?? trainer.name,
+    })),
     tilesets: project.tilesets.map((tileset) => {
       const metatiles = tilesets.metatiles.get(tileset.metatilesPath)?.current;
       return metatiles
@@ -242,6 +266,56 @@ export function editAnimation(
   return { ...edits, animations };
 }
 
+/** New pictures that a class of trainer has. */
+export const usedPictures = ({ newPictures, trainerPictures }: Edits): NewPicture[] => {
+  const used = new Set(Array.from(trainerPictures.values(), ({ picture }) => picture));
+  return newPictures.filter(({ picture }) => used.has(picture));
+};
+
+export function editTrainerName(
+  edits: Edits,
+  project: Project,
+  id: string,
+  name: string,
+): Edits {
+  const original = project.trainers.find((one) => one.id === id)?.name;
+  if ((edits.trainerNames.get(id) ?? original) === name) return edits;
+  const trainerNames = new Map(edits.trainerNames);
+  if (original === name) trainerNames.delete(id);
+  else trainerNames.set(id, name);
+  return { ...edits, trainerNames };
+}
+
+/** Gives a class of trainer another picture. */
+export function editTrainerPicture(
+  edits: Edits,
+  project: Project,
+  id: string,
+  { picture, imagePath }: TrainerPicture,
+): Edits {
+  const original = project.trainers.find((one) => one.id === id)?.picture;
+  const before = edits.trainerPictures.get(id)?.picture ?? original;
+  if (before === picture) return edits;
+  const trainerPictures = new Map(edits.trainerPictures);
+  if (original === picture) trainerPictures.delete(id);
+  else trainerPictures.set(id, { picture, imagePath });
+  return { ...edits, trainerPictures };
+}
+
+/** Adds a picture, and gives it to a class of trainer. */
+export const addTrainerPicture = (
+  edits: Edits,
+  project: Project,
+  id: string,
+  added: NewPicture,
+): Edits =>
+  editTrainerPicture(
+    { ...edits, newPictures: [...edits.newPictures, added] },
+    project,
+    id,
+    added,
+  );
+
 export const createCharacter = (edits: Edits, character: NewCharacter): Edits => ({
   ...edits,
   newCharacters: [...edits.newCharacters, character],
@@ -354,7 +428,20 @@ export function findUnsaved(project: Project, edits: Edits): Unsaved {
     ids.add(map.id);
   }
   for (const path of changedTilesetFiles(edits.tilesets)) files.add(path);
-  for (const path of edits.images.keys()) files.add(path);
+  const pictures = usedPictures(edits);
+  const unused = new Set(
+    edits.newPictures
+      .filter((one) => !pictures.includes(one))
+      .map(({ imagePath }) => imagePath),
+  );
+  for (const path of edits.images.keys()) if (!unused.has(path)) files.add(path);
+  for (const { imagePath } of pictures) files.add(imagePath);
+  if (edits.trainerNames.size > 0) files.add('data/trainers/class_names.asm');
+  if (edits.trainerPictures.size > 0) {
+    files.add('gfx/pics.asm');
+    files.add('data/trainers/pic_pointers.asm');
+    files.add('data/trainers/palettes.asm');
+  }
   for (const path of edits.palettes.keys()) files.add(path);
   for (const path of edits.animations.keys()) files.add(path);
   for (const { sprite } of edits.newCharacters) {
@@ -384,7 +471,7 @@ export function findUnsaved(project: Project, edits: Edits): Unsaved {
 }
 
 export interface Place {
-  readonly kind: 'map' | 'tileset' | 'asset' | 'character';
+  readonly kind: 'map' | 'tileset' | 'asset' | 'character' | 'trainer';
   readonly id: string;
 }
 

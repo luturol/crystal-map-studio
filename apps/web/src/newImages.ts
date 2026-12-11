@@ -1,3 +1,4 @@
+import type { TrainerClass } from '@crystal-map-studio/core';
 import type { Asset, ProjectFiles } from '@crystal-map-studio/pokecrystal';
 
 import type { Edits } from './mapEdits';
@@ -33,15 +34,45 @@ export function withCharacters(
     .toSorted((a, b) => a.name.localeCompare(b.name));
 }
 
-/** A project's files, with the images of new characters. */
+/** Images of trainers, with new ones, and the classes that now have them. */
+export function withPictures(
+  assets: readonly Asset[],
+  newPictures: Edits['newPictures'],
+  trainers: readonly TrainerClass[],
+): readonly Asset[] {
+  const added = newPictures.map(({ imagePath }): Asset => ({
+    path: imagePath,
+    category: 'trainers',
+    name: imagePath.replace(/^.*\/|\.png$/g, ''),
+    colors: 'color',
+    users: [],
+    mapIds: [],
+  }));
+  return [...assets, ...added]
+    .map((asset) =>
+      asset.category === 'trainers'
+        ? {
+            ...asset,
+            users: trainers
+              .filter(({ imagePath }) => imagePath === asset.path)
+              .map(({ id }) => id),
+          }
+        : asset,
+    )
+    .toSorted((a, b) => a.name.localeCompare(b.name));
+}
+
+/** A project's files, with the images of new characters and trainers. */
 export function withNewImages(
   files: ProjectFiles,
   newCharacters: Edits['newCharacters'],
+  newPictures: Edits['newPictures'],
 ): ProjectFiles {
-  if (newCharacters.length === 0) return files;
-  const images = new Map(
-    newCharacters.map(({ sprite, image }) => [sprite.imagePath, image] as const),
-  );
+  if (newCharacters.length === 0 && newPictures.length === 0) return files;
+  const images = new Map([
+    ...newCharacters.map(({ sprite, image }) => [sprite.imagePath, image] as const),
+    ...newPictures.map(({ imagePath, image }) => [imagePath, image] as const),
+  ]);
   return {
     read: (path) => {
       const image = images.get(path);
