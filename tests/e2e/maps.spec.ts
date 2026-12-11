@@ -33,7 +33,7 @@ test('resizes a map, warns what it affects, and undoes it', async ({ page }) => 
   await expect.poll(() => pixel(page, 64, 0)).toEqual(BLOCK_1);
   expect(await block(page, 0, 0)).toBe('Block $05 at 0, 0');
   await expect(page.getByRole('region', { name: 'Inspector' })).toContainText('3 × 3');
-  await expect(page.getByText('map files edited')).toBeVisible();
+  await expect(page.getByText('files edited')).toBeVisible();
 
   await page.keyboard.press('ControlOrMeta+z');
   await expect.poll(() => size(page)).toEqual([128, 96]);

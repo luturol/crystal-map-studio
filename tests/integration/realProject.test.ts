@@ -92,6 +92,10 @@ describe.skipIf(!root)('a real pokecrystal checkout', () => {
     const project = await loadProject('real', files);
     const loader = createArtworkLoader(files, project);
     for (const { id, metatileCount } of project.tilesets) {
+      const tileset = await loader.loadTilesetSource(id);
+      expect(tileset.collision?.length).toBeGreaterThanOrEqual(metatileCount * 4);
+      expect(tileset.maxBlocks).toBeGreaterThanOrEqual(metatileCount);
+      expect(tileset.paletteNames).toHaveLength(8);
       const steps = await loader.loadCollision(id);
       const unknown = steps.filter(({ kind }) => kind === 'unknown');
       expect([id, unknown]).toEqual([id, []]);

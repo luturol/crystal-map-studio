@@ -8,6 +8,7 @@ import {
   withEdits,
   type Unsaved,
 } from './mapEdits';
+import { tilesetOverrides } from './tilesetEdits';
 
 const NOTHING_UNSAVED: Unsaved = { files: new Set(), maps: new Set() };
 
@@ -20,16 +21,19 @@ export function useMapEdits(source: Project | undefined) {
     () => (source ? findUnsaved(source, edits) : NOTHING_UNSAVED),
     [source, edits],
   );
+  const overrides = useMemo(() => tilesetOverrides(edits.tilesets), [edits.tilesets]);
   return {
     ...edits,
+    /** Tileset files with the edits, for drawing. */
+    overrides,
     /** As the files have it. */
     source,
     /** With the edits. */
     project,
     unsaved,
-    /** The maps where undoing or redoing would change something. */
-    undoMapId: past.at(-1)?.mapId,
-    redoMapId: future.at(-1)?.mapId,
+    /** Where undoing or redoing would change something. */
+    undoPlace: past.at(-1)?.place,
+    redoPlace: future.at(-1)?.place,
     dispatch,
   };
 }

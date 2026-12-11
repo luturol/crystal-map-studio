@@ -202,3 +202,76 @@ describe('loadSprite', () => {
     expect(flags).toEqual([]);
   });
 });
+
+describe('loadTilesetSource', () => {
+  async function loader(replaced?: Parameters<typeof diskFiles>[1]) {
+    const files = diskFiles(FIXTURE, replaced);
+    const project = await loadProject('fixture', files);
+    return { project, loader: createArtworkLoader(files, project) };
+  }
+
+  it('reads a tileset’s files', async () => {
+    const found = await (await loader()).loader.loadTilesetSource('TILESET_GRASS');
+    expect(found).toMatchObject({
+      metatilesPath: 'data/tilesets/grass_metatiles.bin',
+      collisionPath: 'data/tilesets/grass_collision.asm',
+      paletteMapPath: 'gfx/tilesets/grass_palette_map.asm',
+      maxBlocks: 128,
+    });
+    expect(found.metatiles).toHaveLength(4 * 16);
+    expect(found.collision?.slice(4, 8)).toEqual([
+      'COLL_FLOOR',
+      'COLL_WALL',
+      'COLL_WATER',
+      'COLL_TALL_GRASS',
+    ]);
+    expect(found.paletteNames.slice(0, 3)).toEqual(['GRAY', 'RED', 'GREEN']);
+    expect([found.paletteMap[1], found.paletteMap[0x81]]).toEqual([1, 8 + 2]);
+    expect(found.collisionNames).toContain('COLL_HOP_DOWN');
+    expect(found.collisionNames).not.toContain('TALK');
+  });
+
+  it.each([
+    ['upstream, which doubles the number in one byte', '\tadd a\n\tld l, a\n', 128],
+    ['a project that fixed it', '\tld l, a\n\tadd hl, hl\n', 256],
+  ])('knows how many blocks fit in %s', async (_, code, expected) => {
+    const path = 'home/map.asm';
+    const replaced = { [path]: `${source(path)}\nLoadMetatiles::\n.row\n${code}\tret\n` };
+    const found = await (
+      await loader(replaced)
+    ).loader.loadTilesetSource('TILESET_GRASS');
+    expect(found.maxBlocks).toBe(expected);
+  });
+
+  it('does not offer to edit collision it could not rewrite', async () => {
+    const path = 'data/tilesets/grass_collision.asm';
+    const replaced = { [path]: `${source(path)}\tdb 1, 2, 3, 4\n` };
+    const found = await (
+      await loader(replaced)
+    ).loader.loadTilesetSource('TILESET_GRASS');
+    expect(found.collision).toBeUndefined();
+  });
+
+  it('draws with edits in place of the files', async () => {
+    const { project, loader: art } = await loader();
+    const map = project.mapGroups[0]?.maps[0];
+    if (!map) throw new Error('No map');
+    const overrides = {
+      metatiles: new Map([
+        ['data/tilesets/grass_metatiles.bin', new Uint8Array(64).fill(1)],
+      ]),
+      collisions: new Map([
+        ['data/tilesets/grass_collision.asm', Array<string>(16).fill('COLL_WATER')],
+      ]),
+      paletteMaps: new Map([
+        ['gfx/tilesets/grass_palette_map.asm', Array<number>(256).fill(4)],
+      ]),
+    };
+    const artwork = await art.loadMap(map, 1, 'day', undefined, overrides);
+    expect(pixel(artwork, 64, 0)).toEqual(color(0x08 + 4, 1));
+    const steps = await art.loadCollision('TILESET_GRASS', overrides);
+    expect(steps[15]?.kind).toBe('water');
+    // The files themselves are read again without them.
+    expect(pixel(await art.loadMap(map, 1, 'day'), 32, 0)).toEqual(color(0x08 + 1, 1));
+  });
+});

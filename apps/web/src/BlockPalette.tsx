@@ -1,6 +1,6 @@
 import type { Brush, MapArtwork, TilesetCollision } from '@crystal-map-studio/core';
 import { Panel } from '@crystal-map-studio/ui';
-import { useEffect, useId, useMemo, useRef } from 'react';
+import { useEffect, useId, useMemo, useRef, type ReactNode } from 'react';
 
 import { ArtworkCanvas } from './ArtworkCanvas';
 import { CollisionCanvas } from './CollisionCanvas';
@@ -14,9 +14,17 @@ export interface BlockPaletteProps {
   readonly collision: TilesetCollision | undefined;
   readonly brush: Brush;
   readonly onSelect: (block: number) => void;
+  /** Shown below what the brush is. */
+  readonly children?: ReactNode;
 }
 
-export function BlockPalette({ artwork, collision, brush, onSelect }: BlockPaletteProps) {
+export function BlockPalette({
+  artwork,
+  collision,
+  brush,
+  onSelect,
+  children,
+}: BlockPaletteProps) {
   const id = useId();
   const list = useRef<HTMLDivElement>(null);
   const { tileset, borderBlock } = artwork;
@@ -45,9 +53,10 @@ export function BlockPalette({ artwork, collision, brush, onSelect }: BlockPalet
       <p>
         {single === undefined
           ? `Brush: ${brush.width} × ${brush.height} blocks from the map`
-          : `Brush: ${formatBlock(single)}`}
+          : `${children === undefined ? 'Brush' : 'Block'}: ${formatBlock(single)}`}
         {single === 0 && '. The game shows the border block in its place.'}
       </p>
+      {children}
       <div
         ref={list}
         className="palette"

@@ -2,6 +2,7 @@ import type { Project } from '@crystal-map-studio/core';
 import { Tree, type TreeNode } from '@crystal-map-studio/ui';
 import { useState } from 'react';
 
+import type { Unsaved } from './mapEdits';
 import type { WorkspaceId } from './workspaces';
 
 /** `LAKE_OF_RAGE` becomes `Lake Of Rage`. */
@@ -15,7 +16,7 @@ function buildNodes(
   project: Project,
   kind: 'maps' | 'tilesets',
   query: string,
-  modified: ReadonlySet<string>,
+  modified: Unsaved,
   newMaps: ReadonlySet<string>,
 ): TreeNode[] {
   const matches = (...names: string[]) =>
@@ -23,7 +24,13 @@ function buildNodes(
   if (kind === 'tilesets') {
     return project.tilesets
       .filter(({ id, name }) => matches(id, name))
-      .map(({ id, name }) => ({ id, label: name }));
+      .map(({ id, name, metatilesPath, collisionPath, paletteMapPath }) => ({
+        id,
+        label: name,
+        ...([metatilesPath, collisionPath, paletteMapPath].some(
+          (path) => path !== undefined && modified.files.has(path),
+        ) && { note: 'edited' }),
+      }));
   }
   return project.mapGroups.flatMap((group) => {
     const children = group.maps
@@ -31,7 +38,9 @@ function buildNodes(
       .map(({ id, name }) => ({
         id,
         label: name,
-        ...(newMaps.has(id) ? { note: 'new' } : modified.has(id) && { note: 'edited' }),
+        ...(newMaps.has(id)
+          ? { note: 'new' }
+          : modified.maps.has(id) && { note: 'edited' }),
       }));
     // Prefixed because a group and a map may share a name.
     return children.length > 0
@@ -44,8 +53,7 @@ export interface ExplorerProps {
   readonly project: Project | undefined;
   readonly workspaceId: WorkspaceId;
   readonly selectedId: string | undefined;
-  /** Maps with unsaved edits. */
-  readonly modified: ReadonlySet<string>;
+  readonly modified: Unsaved;
   /** Maps that are not in the project's files yet. */
   readonly newMaps: ReadonlySet<string>;
   readonly onSelect: (id: string) => void;

@@ -1,4 +1,10 @@
-export { createArtworkLoader, type ArtworkLoader, type EventOptions } from './artwork';
+export {
+  createArtworkLoader,
+  type ArtworkLoader,
+  type EventOptions,
+  type TilesetOverrides,
+  type TilesetSource,
+} from './artwork';
 export { AsmDocument, parseNumber, type AsmArgument, type AsmStatement } from './asm';
 export { ProjectFormatError, type ProjectFiles } from './files';
 export { constantFromName, mapNameProblem, mapSizeProblem } from './mapRules';

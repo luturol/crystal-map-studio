@@ -2,8 +2,18 @@
 import { describe, expect, it } from 'vitest';
 
 import { AsmDocument } from './asm';
-import { readCollision, readEquates, readPermissions } from './collision';
+import {
+  describeCollision,
+  isPlainCollision,
+  readCollisionNames,
+  readEquates,
+  readPermissions,
+} from './collision';
 
+const readCollision = (
+  document: AsmDocument,
+  ...rest: [ReadonlyMap<string, number>, (number | undefined)[]]
+) => describeCollision(readCollisionNames(document), ...rest);
 const parse = (text: string) => AsmDocument.fromBytes(new TextEncoder().encode(text));
 
 const CONSTANTS = readEquates(
@@ -126,5 +136,16 @@ describe('readCollision', () => {
       'floor',
       'floor',
     ]);
+  });
+});
+
+describe('isPlainCollision', () => {
+  it.each([
+    ['\ttilecoll A, B, C, D ; 00\n\n; more\n\ttilecoll A, B, C, D\n', true],
+    ['\ttilecoll A, B, C\n', false],
+    ['\tdb 1, 2, 3, 4\n', false],
+    ['IF X\n\ttilecoll A, B, C, D\nENDC\n', false],
+  ])('of %j is %s', (text, expected) => {
+    expect(isPlainCollision(parse(text))).toBe(expected);
   });
 });

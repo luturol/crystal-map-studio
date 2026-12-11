@@ -59,7 +59,7 @@ const paint = (index: number, block: number) => (edits: Edits) =>
 const change = (history: History, edit: (edits: Edits) => Edits, stroke?: number) =>
   reduceHistory(history, {
     type: 'change',
-    mapId: 'A',
+    place: { kind: 'map', id: 'A' },
     change: edit,
     ...(stroke !== undefined && { stroke }),
   });
@@ -98,7 +98,10 @@ describe('history', () => {
   });
 
   it('remembers where each change was made', () => {
-    expect(undo(change(NEW_HISTORY, paint(0, 9))).future.at(-1)?.mapId).toBe('A');
+    expect(undo(change(NEW_HISTORY, paint(0, 9))).future.at(-1)?.place).toEqual({
+      kind: 'map',
+      id: 'A',
+    });
   });
 
   it('undoes painting, resizing and links in order', () => {

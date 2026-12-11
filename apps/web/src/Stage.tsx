@@ -2,6 +2,7 @@ import type { GameMap, Project, Tileset } from '@crystal-map-studio/core';
 import type { ArtworkLoader } from '@crystal-map-studio/pokecrystal';
 import { useState } from 'react';
 
+import { TilesetStudio } from './TilesetStudio';
 import { MapView } from './MapView';
 import { DEFAULT_MAP_VIEW } from './mapViewOptions';
 import type { MapEdits } from './useMapEdits';
@@ -26,7 +27,6 @@ export interface StageProps {
 function StageContent({
   workspace,
   project,
-  tileset,
   loading,
   error,
   onOpenProject,
@@ -70,17 +70,6 @@ function StageContent({
       </>
     );
   }
-  if (tileset) {
-    return (
-      <>
-        <h2>{tileset.name}</h2>
-        <p>{tileset.metatileCount} metatiles</p>
-        <p className="screen-phase">
-          Tilesets cannot be edited yet. Planned for {workspace.phase}.
-        </p>
-      </>
-    );
-  }
   if (workspace.id === 'maps' || workspace.id === 'tilesets') {
     return (
       <>
@@ -102,16 +91,18 @@ export function Stage(props: StageProps) {
   // Kept here so that it survives choosing another map.
   const [view, setView] = useState(DEFAULT_MAP_VIEW);
   const { workspace, project, artwork, edits, map, sourceMap, loading, error } = props;
-  const drawn = !loading && error === undefined && artwork && map;
+  const ready = !loading && error === undefined ? artwork : undefined;
+  const drawn = ready !== undefined && map !== undefined;
+  const studio = ready && project ? props.tileset : undefined;
   return (
     <div
-      className={drawn ? 'stage stage-map' : 'stage'}
+      className={drawn || studio ? 'stage stage-map' : 'stage'}
       id="workspace"
       role="tabpanel"
       aria-labelledby={`tab-${workspace.id}`}
       tabIndex={0}
     >
-      {drawn ? (
+      {ready && map ? (
         <MapView
           key={map.id}
           map={map}
@@ -128,11 +119,22 @@ export function Stage(props: StageProps) {
                 ({ id, blocksPath }) => blocksPath === map.blocksPath && id !== map.id,
               ).length ?? 0
           }
-          artwork={artwork}
+          artwork={ready}
           edits={edits}
           onOpenMap={props.onOpenMap}
           view={view}
           onViewChange={setView}
+        />
+      ) : ready && project && studio ? (
+        <TilesetStudio
+          key={studio.id}
+          tileset={studio}
+          project={project}
+          loader={ready}
+          edits={edits}
+          view={view}
+          onViewChange={setView}
+          onOpenMap={props.onOpenMap}
         />
       ) : (
         // One Game Boy Color screen: 160×144 px at 3×, on a 32 px block grid.

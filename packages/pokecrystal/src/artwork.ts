@@ -7,6 +7,7 @@ import type {
   SpriteArtwork,
   TileArtwork,
   TilesetCollision,
+  Tileset,
   TimeOfDay,
 } from '@crystal-map-studio/core';
 
@@ -17,7 +18,13 @@ import {
   readConstants,
   statementsAfter,
 } from './asmData';
-import { readCollision, readEquates, readPermissions } from './collision';
+import {
+  describeCollision,
+  isPlainCollision,
+  readCollisionNames,
+  readEquates,
+  readPermissions,
+} from './collision';
 import { ProjectFormatError, type ProjectFiles } from './files';
 import { environmentColors, followSpecialPalettes, readColors, TIMES } from './palettes';
 import { decodeGrayscalePng, splitTiles } from './png';
@@ -74,7 +81,35 @@ export interface EventOptions {
 const FIRST_POKEMON_SPRITE = 0x80;
 const FIRST_SPECIAL_SPRITE = 0xe0;
 
+/** Contents to use in place of a project's tileset files, by path. */
+export interface TilesetOverrides {
+  readonly metatiles: ReadonlyMap<string, Uint8Array>;
+  readonly collisions: ReadonlyMap<string, readonly string[]>;
+  readonly paletteMaps: ReadonlyMap<string, readonly number[]>;
+}
+
+/** A tileset's files, as the project has them. */
+export interface TilesetSource {
+  readonly metatilesPath: string;
+  /** Tile numbers, 16 for each block. */
+  readonly metatiles: Uint8Array;
+  readonly collisionPath: string;
+  /** Constants, 4 for each block. Absent if the file cannot be edited. */
+  readonly collision: readonly string[] | undefined;
+  readonly paletteMapPath: string;
+  /** For each tile number, its palette, plus 8 if it is in the second VRAM bank. */
+  readonly paletteMap: readonly number[];
+  /** By palette number, e.g. `GREEN`. */
+  readonly paletteNames: readonly string[];
+  /** Every constant that collision can be. */
+  readonly collisionNames: readonly string[];
+  /** How many blocks the game can use. */
+  readonly maxBlocks: number;
+}
+
 export interface ArtworkLoader {
+  /** @throws ProjectFormatError if it cannot be read. The message is for the user. */
+  loadTilesetSource(tilesetId: string): Promise<TilesetSource>;
   /** `undefined` if what it looks like is not known. */
   loadSprite(
     character: Pick<Character, 'sprite' | 'movement' | 'palette'>,
@@ -91,11 +126,25 @@ export interface ArtworkLoader {
     group: number,
     time: TimeOfDay,
     blocks?: Uint8Array,
+    overrides?: TilesetOverrides,
   ): Promise<MapArtwork>;
   /** @throws ProjectFormatError if the file is missing. */
   loadBlocks(path: string): Promise<Uint8Array>;
   /** @throws ProjectFormatError if it cannot be read. The message is for the user. */
-  loadCollision(tilesetId: string): Promise<TilesetCollision>;
+  loadCollision(
+    tilesetId: string,
+    overrides?: TilesetOverrides,
+  ): Promise<TilesetCollision>;
+}
+
+/**
+ * How many blocks a tileset can have. A block number is one byte, but upstream has a bug
+ * that doubles it within one byte, so that blocks from 128 show others. Projects can fix it.
+ */
+function maxBlocks(mapCode: AsmDocument): number {
+  const code = statementsAfter(mapCode, 'LoadMetatiles');
+  const doubles = code.some(({ name, args }) => name === 'add' && args[0]?.text === 'a');
+  return code.length > 0 && !doubles ? 256 : 128;
 }
 
 /** For each tile number, its palette, plus 8 if it is in the second VRAM bank. */
@@ -258,28 +307,38 @@ export function createArtworkLoader(
     return (await tiles(path.replace(/\.2bpp$/, '.png'))).slice(0, ROOF_TILES);
   }
 
-  async function loadTiles(map: GameMap, group: number) {
-    const tileset = project.tilesets.find(({ id }) => id === map.tilesetId);
+  function findTileset(id: string) {
+    const tileset = project.tilesets.find((candidate) => candidate.id === id);
     if (!tileset) {
       throw new ProjectFormatError(
-        `Its tileset, ${map.tilesetId}, could not be loaded. See the validation panel.`,
+        `The tileset ${id} could not be loaded. See the validation panel.`,
       );
     }
-    const paletteMapPath = findIncludedFiles(await asm(PATHS.paletteMaps)).get(
-      `${tileset.name}PalMap`,
-    );
+    return tileset;
+  }
+
+  async function findPaletteMap({ name, paletteMapPath }: Tileset): Promise<string> {
     if (paletteMapPath === undefined) {
-      throw new ProjectFormatError(
-        `${tileset.name}PalMap is not in ${PATHS.paletteMaps}.`,
-      );
+      await asm(PATHS.paletteMaps); // Says so if this is what is missing.
+      throw new ProjectFormatError(`${name}PalMap is not in ${PATHS.paletteMaps}.`);
     }
+    return paletteMapPath;
+  }
+
+  const loadPaletteMap = async (path: string) =>
+    readPaletteMap(await asm(path), await paletteNumbers());
+
+  const loadMetatiles = (path: string) => once(`bytes:${path}`, () => read(path));
+
+  async function loadTiles(map: GameMap, group: number, overrides?: TilesetOverrides) {
+    const tileset = findTileset(map.tilesetId);
+    const { metatilesPath } = tileset;
+    const paletteMapPath = await findPaletteMap(tileset);
     const [images, roofs, paletteMap, metatiles] = await Promise.all([
       tiles(tileset.imagePath),
       roofTiles(map.tilesetId, group),
-      Promise.all([asm(paletteMapPath), paletteNumbers()]).then(([document, numbers]) =>
-        readPaletteMap(document, numbers),
-      ),
-      once(`bytes:${tileset.metatilesPath}`, () => read(tileset.metatilesPath)),
+      overrides?.paletteMaps.get(paletteMapPath) ?? loadPaletteMap(paletteMapPath),
+      overrides?.metatiles.get(metatilesPath) ?? loadMetatiles(metatilesPath),
     ]);
     const list = Array.from({ length: 256 }, (_, tile): TileArtwork | undefined => {
       const attribute = paletteMap[tile];
@@ -374,21 +433,54 @@ export function createArtworkLoader(
         return { sprites, movements, palettes, characterTypes, signTypes, flags };
       }),
     loadBlocks: read,
-    async loadCollision(tilesetId) {
-      const tileset = project.tilesets.find(({ id }) => id === tilesetId);
-      if (!tileset) throw new ProjectFormatError(`${tilesetId} could not be loaded.`);
-      const [constants, permissions, document] = await Promise.all([
+    async loadCollision(tilesetId, overrides) {
+      const { collisionPath } = findTileset(tilesetId);
+      const [constantList, permissions, names] = await Promise.all([
         asm(PATHS.collisionConstants),
         asm(PATHS.collisionPermissions),
-        asm(tileset.collisionPath),
+        overrides?.collisions.get(collisionPath) ??
+          asm(collisionPath).then(readCollisionNames),
       ]);
-      const values = readEquates(constants);
-      return readCollision(document, values, readPermissions(permissions, values));
+      const values = readEquates(constantList);
+      return describeCollision(names, values, readPermissions(permissions, values));
     },
-    async loadMap(map, group, time, newBlocks) {
+    async loadTilesetSource(tilesetId) {
+      const tileset = findTileset(tilesetId);
+      const { metatilesPath, collisionPath } = tileset;
+      const paletteMapPath = await findPaletteMap(tileset);
+      const [metatiles, collision, paletteMap, paletteList, collisions, mapCode] =
+        await Promise.all([
+          loadMetatiles(metatilesPath),
+          asm(collisionPath),
+          loadPaletteMap(paletteMapPath),
+          paletteNumbers(),
+          asm(PATHS.collisionConstants),
+          asm(PATHS.mapCode),
+        ]);
+      const paletteNames: string[] = [];
+      for (const [name, number] of paletteList) {
+        paletteNames[number] = name.replace('PAL_BG_', '');
+      }
+      return {
+        metatilesPath,
+        metatiles,
+        collisionPath,
+        collision: isPlainCollision(collision)
+          ? readCollisionNames(collision)
+          : undefined,
+        paletteMapPath,
+        paletteMap,
+        paletteNames,
+        collisionNames: [...readEquates(collisions).keys()].filter((name) =>
+          name.startsWith('COLL_'),
+        ),
+        maxBlocks: maxBlocks(mapCode),
+      };
+    },
+    async loadMap(map, group, time, newBlocks, overrides) {
       const notices: string[] = [];
       const [art, palettes, blocks] = await Promise.all([
-        loadTiles(map, group),
+        loadTiles(map, group, overrides),
         loadPalettes(map, group, time, notices),
         newBlocks ?? read(map.blocksPath),
       ]);

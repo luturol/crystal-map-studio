@@ -307,6 +307,10 @@ async function loadTilesets(
   const path = PATHS.tilesetConstants;
   const entries = findMacro(sources, 'tilesets', 'tileset', 1, diagnostics);
   const included = findIncludedFiles(sources.tilesetFiles);
+  const paletteMapList = await readOptional(files, 'gfx/tileset_palette_maps.asm');
+  const paletteMaps = paletteMapList
+    ? findIncludedFiles(paletteMapList)
+    : new Map<string, string>();
 
   const tilesets = await Promise.all(
     Array.from(
@@ -353,6 +357,7 @@ async function loadTilesets(
           imagePath,
           metatilesPath,
           collisionPath,
+          paletteMapPath: paletteMaps.get(`${name}PalMap`),
         };
       },
     ),

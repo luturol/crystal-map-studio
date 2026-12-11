@@ -85,9 +85,24 @@ function pushDirection(value: number): Direction | undefined {
   }
 }
 
-/** Reads a tileset's `tilecoll` entries. */
-export function readCollision(
-  document: AsmDocument,
+/** The constants of a tileset's `tilecoll` entries, four for each block. */
+export const readCollisionNames = (document: AsmDocument): string[] =>
+  document.statements
+    .filter(({ name }) => name === 'tilecoll')
+    .flatMap(({ args }) =>
+      Array.from({ length: STEPS }, (_, index) => `COLL_${args[index]?.text ?? ''}`),
+    );
+
+/** Whether a collision file has nothing but entries that can be rewritten one by one. */
+export const isPlainCollision = (document: AsmDocument): boolean =>
+  document.statements.every(
+    ({ name, args, conditional }) =>
+      name === 'tilecoll' && args.length === STEPS && !conditional,
+  );
+
+/** Finds out what each step of a tileset does. */
+export function describeCollision(
+  names: readonly string[],
   constants: ReadonlyMap<string, number>,
   permissions: readonly (number | undefined)[],
 ): TilesetCollision {
@@ -120,14 +135,7 @@ export function readCollision(
     return make('floor');
   };
 
-  const steps = document.statements
-    .filter(({ name }) => name === 'tilecoll')
-    .flatMap(({ args }) =>
-      Array.from({ length: STEPS }, (_, index) => {
-        const name = `COLL_${args[index]?.text ?? ''}`;
-        return describe(name, constants.get(name));
-      }),
-    );
+  const steps = names.map((name) => describe(name, constants.get(name)));
   // GetCoordTileCollision returns -1 for block 0, whatever the tileset says.
   return steps.map((step, index) => (index < STEPS ? describe('COLL_FF', 0xff) : step));
 }

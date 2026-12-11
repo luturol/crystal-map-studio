@@ -63,6 +63,8 @@ export interface Tileset {
   readonly imagePath: string;
   readonly metatilesPath: string;
   readonly collisionPath: string;
+  /** Which palette each tile uses. Absent if it could not be found. */
+  readonly paletteMapPath: string | undefined;
 }
 
 export interface Project {

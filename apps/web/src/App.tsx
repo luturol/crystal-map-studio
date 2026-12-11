@@ -132,13 +132,18 @@ export function App({
 
   /** Undoes or redoes, showing the map where it happens. */
   const step = (type: 'undo' | 'redo') => {
-    const id = type === 'undo' ? edits.undoMapId : edits.redoMapId;
-    if (id === undefined || !project) return;
+    const place = type === 'undo' ? edits.undoPlace : edits.redoPlace;
+    if (!place || !project) return;
     edits.dispatch({ type });
-    const changed = allMaps(project).find((candidate) => candidate.id === id);
+    if (place.kind === 'tileset') {
+      setWorkspaceId('tilesets');
+      setTilesetId(place.id);
+      return;
+    }
+    const changed = allMaps(project).find(({ id }) => id === place.id);
     if (map && changed?.blocksPath === map.blocksPath) return;
     setWorkspaceId('maps');
-    setMapId(id);
+    setMapId(place.id);
   };
   useShortcuts((id) => {
     if (leaving || dialog) return;
@@ -188,7 +193,7 @@ export function App({
         kind: 'action',
         label: id === 'undo' ? 'Undo' : 'Redo',
         hint: shortcutLabel(id),
-        disabled: (id === 'undo' ? edits.undoMapId : edits.redoMapId) === undefined,
+        disabled: (id === 'undo' ? edits.undoPlace : edits.redoPlace) === undefined,
         onSelect: () => {
           step(id);
         },
@@ -298,7 +303,7 @@ export function App({
                   project={project}
                   workspaceId={workspace.id}
                   selectedId={workspace.id === 'maps' ? mapId : tilesetId}
-                  modified={edits.unsaved.maps}
+                  modified={edits.unsaved}
                   newMaps={new Set(newMaps.map((newMap) => newMap.map.id))}
                   onSelect={workspace.id === 'maps' ? setMapId : setTilesetId}
                 />
@@ -313,7 +318,10 @@ export function App({
             artwork={artwork}
             edits={edits}
             map={map}
-            onOpenMap={setMapId}
+            onOpenMap={(id) => {
+              setWorkspaceId('maps');
+              setMapId(id);
+            }}
             sourceMap={sourceMap}
             tileset={tileset}
             loading={loading}
@@ -354,8 +362,8 @@ export function App({
         </span>
         {unsaved > 0 && (
           <span className="shell-unsaved">
-            {unsaved === 1 ? '1 map file edited' : `${unsaved} map files edited`}, not
-            saved. Saving is planned for CMS 1.9.
+            {unsaved === 1 ? '1 file edited' : `${unsaved} files edited`}, not saved.
+            Saving is planned for CMS 1.9.
           </span>
         )}
         <span>
@@ -373,7 +381,7 @@ export function App({
           onCreate={(newMap) => {
             edits.dispatch({
               type: 'change',
-              mapId: newMap.map.id,
+              place: { kind: 'map', id: newMap.map.id },
               change: (current) => createMap(current, newMap),
             });
             setWorkspaceId('maps');
@@ -400,7 +408,7 @@ export function App({
             const fill = parseNumber(map.borderBlock) ?? 0;
             edits.dispatch({
               type: 'change',
-              mapId: map.id,
+              place: { kind: 'map', id: map.id },
               change: (current) => resizeMaps(current, source, target, margins, fill),
             });
             closeDialog();
@@ -418,7 +426,7 @@ export function App({
             if (!source) return;
             edits.dispatch({
               type: 'change',
-              mapId: map.id,
+              place: { kind: 'map', id: map.id },
               change: (current) => removeMap(current, source, map),
             });
             setMapId(undefined);
@@ -429,7 +437,7 @@ export function App({
       {leaving && (
         <ConfirmDialog
           title="Discard your edits?"
-          message={`${unsaved === 1 ? '1 map file has' : `${unsaved} map files have`} edits that cannot be saved yet. They will be lost.`}
+          message={`${unsaved === 1 ? '1 file has' : `${unsaved} files have`} edits that cannot be saved yet. They will be lost.`}
           confirmLabel="Discard edits"
           cancelLabel="Keep editing"
           onCancel={() => {

@@ -13,9 +13,9 @@ Each phase is approved, implemented and accepted before the next begins.
 | CMS 1.4     | Map creation and resizing        | Complete          |
 | CMS 1.5     | Collision visualization          | Complete          |
 | CMS 1.6     | Warps and map connections        | Complete          |
-| CMS 1.7     | NPC and event placement          | Awaiting approval |
-| CMS 1.8     | Tileset and metatile studio      | Next              |
-| CMS 1.9     | Validation and repository export | Planned           |
+| CMS 1.7     | NPC and event placement          | Complete          |
+| CMS 1.8     | Tileset and metatile studio      | Awaiting approval |
+| CMS 1.9     | Validation and repository export | Next              |
 | **CMS 2.0** | First stable map editor          | Planned           |
 
 Done when you can import a repository, open a map, edit it, export the changes, build the

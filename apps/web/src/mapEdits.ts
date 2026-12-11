@@ -16,6 +16,8 @@ import {
   type Size,
 } from '@crystal-map-studio/core';
 
+import { changedTilesetFiles, NO_TILESET_EDITS, type TilesetEdits } from './tilesetEdits';
+
 export interface NewMap {
   readonly groupId: string;
   readonly map: GameMap;
@@ -29,12 +31,14 @@ export interface Edits {
   readonly newMaps: readonly NewMap[];
   /** By map id. Only maps whose links were edited. */
   readonly links: ReadonlyMap<string, Links>;
+  readonly tilesets: TilesetEdits;
 }
 
 export const NO_EDITS: Edits = {
   documents: new Map(),
   newMaps: [],
   links: new Map(),
+  tilesets: NO_TILESET_EDITS,
 };
 
 export const allMaps = (project: Project): GameMap[] =>
@@ -56,7 +60,7 @@ export function eventLimits({ maxCharacters, mapGroups }: Project): EventLimits 
 /** The project as it would be with the edits. */
 export function withEdits(
   project: Project,
-  { documents, newMaps, links }: Edits,
+  { documents, newMaps, links, tilesets }: Edits,
 ): Project {
   const edited = (map: GameMap): GameMap => {
     const document = documents.get(map.blocksPath);
@@ -69,6 +73,12 @@ export function withEdits(
   };
   return {
     ...project,
+    tilesets: project.tilesets.map((tileset) => {
+      const metatiles = tilesets.metatiles.get(tileset.metatilesPath)?.current;
+      return metatiles
+        ? { ...tileset, metatileCount: Math.floor(metatiles.length / 16) }
+        : tileset;
+    }),
     mapGroups: project.mapGroups.map((group) => ({
       ...group,
       maps: [
@@ -157,6 +167,7 @@ export function removeMap(edits: Edits, project: Project, map: GameMap): Edits {
   const links = new Map(next.links);
   links.delete(map.id);
   return {
+    ...next,
     documents,
     links,
     newMaps: next.newMaps.filter((newMap) => newMap.map.id !== map.id),
@@ -182,6 +193,7 @@ export function findUnsaved(project: Project, edits: Edits): Unsaved {
     files.add(map.blocksPath);
     ids.add(map.id);
   }
+  for (const path of changedTilesetFiles(edits.tilesets)) files.add(path);
   const before = new Map(allMaps(project).map((map) => [map.id, map]));
   for (const [id, { warps, connections, events }] of edits.links) {
     const map = before.get(id);
@@ -199,10 +211,15 @@ export function findUnsaved(project: Project, edits: Edits): Unsaved {
   return { files, maps: ids };
 }
 
+export interface Place {
+  readonly kind: 'map' | 'tileset';
+  readonly id: string;
+}
+
 interface Step {
   readonly edits: Edits;
-  /** The map that was open, to return to. */
-  readonly mapId: string;
+  /** What was open, to return to. */
+  readonly place: Place;
   /** Changes with the same stroke are undone together. */
   readonly stroke?: number | undefined;
 }
@@ -218,7 +235,7 @@ export const NEW_HISTORY: History = { edits: NO_EDITS, past: [], future: [] };
 export type HistoryAction =
   | {
       readonly type: 'change';
-      readonly mapId: string;
+      readonly place: Place;
       readonly stroke?: number;
       readonly change: (edits: Edits) => Edits;
     }
@@ -231,11 +248,11 @@ export function reduceHistory(history: History, action: HistoryAction): History 
     case 'change': {
       const next = action.change(edits);
       if (next === edits) return history;
-      const { mapId, stroke } = action;
+      const { place, stroke } = action;
       const continues = stroke !== undefined && past.at(-1)?.stroke === stroke;
       return {
         edits: next,
-        past: continues ? past : [...past, { edits, mapId, stroke }],
+        past: continues ? past : [...past, { edits, place, stroke }],
         future: [],
       };
     }
@@ -245,7 +262,7 @@ export function reduceHistory(history: History, action: HistoryAction): History 
       return {
         edits: step.edits,
         past: past.slice(0, -1),
-        future: [...future, { edits, mapId: step.mapId }],
+        future: [...future, { edits, place: step.place }],
       };
     }
     case 'redo': {
@@ -253,7 +270,7 @@ export function reduceHistory(history: History, action: HistoryAction): History 
       if (!step) return history;
       return {
         edits: step.edits,
-        past: [...past, { edits, mapId: step.mapId }],
+        past: [...past, { edits, place: step.place }],
         future: future.slice(0, -1),
       };
     }

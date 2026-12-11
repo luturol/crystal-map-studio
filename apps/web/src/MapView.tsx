@@ -22,12 +22,9 @@ import {
   type EventKind,
   type GameMap,
   type LinkChanges,
-  type MapArtwork,
   type MapEvents,
-  type TilesetCollision,
-  type TimeOfDay,
 } from '@crystal-map-studio/core';
-import { ProjectFormatError, type ArtworkLoader } from '@crystal-map-studio/pokecrystal';
+import type { ArtworkLoader } from '@crystal-map-studio/pokecrystal';
 import { BLOCK_PIXELS, countIncompleteBlocks } from '@crystal-map-studio/renderer';
 import {
   useEffect,
@@ -45,6 +42,7 @@ import { BlockPalette } from './BlockPalette';
 import { blockCollision, CollisionCanvas, CollisionLegend } from './CollisionCanvas';
 import { ConnectionsPanel } from './ConnectionsPanel';
 import { EventsPanel } from './EventsPanel';
+import { shownTime, TimeControl, useCollision, useDrawing } from './drawing';
 import { formatBlock } from './format';
 import { allMaps, editLinks, eventLimits, paintBlocks } from './mapEdits';
 import {
@@ -75,59 +73,6 @@ let lastStroke = 0;
 /** Pixels of scrolling that change the zoom by one step. */
 const WHEEL_STEP = 50;
 
-function describeError(error: unknown): string {
-  if (error instanceof ProjectFormatError) return error.message;
-  console.error(error);
-  return 'Its files could not be read. Check that the folder is still available, then choose the map again.';
-}
-
-/** Keeps the last drawing while the next one loads. */
-function useDrawing(
-  loader: ArtworkLoader,
-  map: GameMap,
-  group: number,
-  time: TimeOfDay,
-  newBlocks: Uint8Array | undefined,
-) {
-  const [state, setState] = useState<{ artwork?: MapArtwork; error?: string }>({});
-  useEffect(() => {
-    let current = true;
-    loader.loadMap(map, group, time, newBlocks).then(
-      (artwork) => {
-        if (current) setState({ artwork });
-      },
-      (error: unknown) => {
-        if (current) setState({ error: describeError(error) });
-      },
-    );
-    return () => {
-      current = false;
-    };
-  }, [loader, map, group, time, newBlocks]);
-  return state;
-}
-
-function useCollision(loader: ArtworkLoader, tilesetId: string) {
-  const [state, setState] = useState<{ collision?: TilesetCollision; error?: string }>(
-    {},
-  );
-  useEffect(() => {
-    let current = true;
-    loader.loadCollision(tilesetId).then(
-      (collision) => {
-        if (current) setState({ collision });
-      },
-      (error: unknown) => {
-        if (current) setState({ error: describeError(error) });
-      },
-    );
-    return () => {
-      current = false;
-    };
-  }, [loader, tilesetId]);
-  return state;
-}
-
 /** The blocks of connected maps that have not been edited, by file. */
 function useFiles(loader: ArtworkLoader, paths: readonly string[]) {
   const [files, setFiles] = useState<ReadonlyMap<string, Uint8Array>>(new Map());
@@ -147,46 +92,6 @@ function useFiles(loader: ArtworkLoader, paths: readonly string[]) {
     };
   }, [loader, list]);
   return files;
-}
-
-interface TimeControlProps {
-  readonly map: GameMap;
-  readonly view: MapViewOptions;
-  readonly onViewChange: (view: MapViewOptions) => void;
-}
-
-function TimeControl({ map, view, onViewChange }: TimeControlProps) {
-  if (map.fixedTime === 'dark') {
-    return (
-      <label>
-        <input
-          type="checkbox"
-          checked={view.flash}
-          onChange={({ target }) => {
-            onViewChange({ ...view, flash: target.checked });
-          }}
-        />
-        Lit by Flash
-      </label>
-    );
-  }
-  if (map.fixedTime) return <span>Always {map.fixedTime}</span>;
-  return (
-    <label>
-      Time
-      <select
-        className="cms-input"
-        value={view.time}
-        onChange={({ target }) => {
-          onViewChange({ ...view, time: target.value as TimeOfDay });
-        }}
-      >
-        <option value="morning">Morning</option>
-        <option value="day">Day</option>
-        <option value="night">Night</option>
-      </select>
-    </label>
-  );
 }
 
 export interface MapViewProps {
@@ -217,23 +122,19 @@ export function MapView({
   view,
   onViewChange,
 }: MapViewProps) {
-  // Flash shows a dark map in its night colors. See ReplaceTimeOfDayPals.
-  const time =
-    map.fixedTime === 'dark'
-      ? view.flash
-        ? 'night'
-        : 'dark'
-      : (map.fixedTime ?? view.time);
+  const time = shownTime(map, view);
   const { artwork: loaded, error } = useDrawing(
     loader,
     source,
     group,
     time,
     edits.newMaps.find((newMap) => newMap.map.id === map.id)?.blocks,
+    edits.overrides,
   );
   const { collision: loadedCollision, error: collisionError } = useCollision(
     loader,
     map.tilesetId,
+    edits.overrides,
   );
   const collision = view.collision ? loadedCollision : undefined;
   const edited = edits.documents.get(map.blocksPath)?.blocks;
@@ -385,7 +286,7 @@ export function MapView({
     const changes = brushChanges(brush, map, cells, start);
     edits.dispatch({
       type: 'change',
-      mapId: map.id,
+      place: { kind: 'map', id: map.id },
       stroke: id,
       change: (current) => paintBlocks(current, target, changes),
     });
@@ -405,7 +306,7 @@ export function MapView({
     if (!project) return;
     edits.dispatch({
       type: 'change',
-      mapId: map.id,
+      place: { kind: 'map', id: map.id },
       ...(strokeId !== undefined && { stroke: strokeId }),
       change: (current) => editLinks(current, project, edit),
     });

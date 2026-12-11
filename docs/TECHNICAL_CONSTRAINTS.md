@@ -144,13 +144,24 @@ Caves have wild Pokémon on ordinary floor, which the editor does not show.
 Indoors, the game also limits how many different sprites fit in video memory. The editor
 does not check that.
 
+## Answered in CMS 1.8
+
+| Fact                                                                                                                                                                                            | Source                                             |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------- |
+| **Upstream can draw only blocks 0–127.** `LoadMetatiles` doubles the block number within one byte, so higher ones show others. The fork fixed this. The editor looks for the bug in the project | `LoadMetatiles`, `home/map.asm`                    |
+| Tilesets share files: the caves share blocks and collision, and the word rooms share collision, palettes and graphics                                                                           | `gfx/tilesets.asm`, `gfx/tileset_palette_maps.asm` |
+| Collision files have only `tilecoll` entries, and some have more than their tileset has blocks                                                                                                  | `data/tilesets/*_collision.asm`                    |
+
+A longer tileset file needs room in its ROM section. The editor does not check this; it is
+to be decided in CMS 1.9. Registering a new tileset was left out of CMS 1.8 for that reason.
+
 ## To research
 
 | Question                                                                      | Before       |
 | ----------------------------------------------------------------------------- | ------------ |
 | Which other popular forks should be supported?                                | CMS 2.0      |
-| How much ROM bank space do new maps and tilesets need, and where can they go? | CMS 1.8, 1.9 |
-| What must change to register a new tileset?                                   | CMS 1.8      |
+| How much ROM bank space do new maps and tilesets need, and where can they go? | CMS 1.9      |
+| What must change to register a new tileset?                                   | CMS 1.9      |
 | What OAM and VRAM limits apply to sprites on screen?                          | CMS 2.4      |
 | What must change to register a sprite or trainer class?                       | CMS 2.4, 2.5 |
 | Which front sprite sizes and frame counts are valid?                          | CMS 2.6      |

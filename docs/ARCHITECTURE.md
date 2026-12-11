@@ -110,6 +110,9 @@ Editing operations are plain functions in `packages/core`. They never change the
   renumbers the warps that lead to later ones, and a connection changes on both sides.
   Resizing a map moves all of them along with its blocks.
 
+- `tilesetEdits.ts`, in `apps/web/src`, holds new contents for tileset files, by path, since
+  tilesets share them. The artwork loader draws with these in place of the project's files.
+
 `Edits`, in `apps/web/src/mapEdits.ts`, is everything changed since the project was opened.
 `withEdits` gives the project as it would be; the project as read is never changed. Undo
 keeps earlier `Edits`, which share whatever did not change. It covers the whole project and
