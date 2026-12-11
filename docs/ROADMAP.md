@@ -23,20 +23,63 @@ ROM and see the result in an emulator.
 
 ## Milestone 2: Content creation suite
 
-| Phase       | Scope                                 | Status            |
-| ----------- | ------------------------------------- | ----------------- |
-| CMS 2.1     | Asset management infrastructure       | Complete          |
-| CMS 2.2     | Pixel art and palette editor          | Complete          |
-| CMS 2.3     | Sprite animation engine and timeline  | Complete          |
-| CMS 2.4     | Character and overworld sprite studio | Complete          |
-| CMS 2.5     | Trainer battle sprite studio          | Complete          |
-| CMS 2.6     | Pokémon sprite and animation studio   | Complete          |
-| CMS 2.7     | Custom visual variants                | Complete          |
-| CMS 2.8     | Integrated content creation workflow  | Awaiting approval |
-| **CMS 3.0** | Complete content creation suite       | Next              |
+| Phase       | Scope                                     | Status   |
+| ----------- | ----------------------------------------- | -------- |
+| CMS 2.1     | Asset management infrastructure           | Complete |
+| CMS 2.2     | Pixel art and palette editor              | Complete |
+| CMS 2.3     | Sprite animation engine and timeline      | Complete |
+| CMS 2.4     | Character and overworld sprite studio     | Complete |
+| CMS 2.5     | Trainer battle sprite studio              | Complete |
+| CMS 2.6     | Pokémon sprite and animation studio       | Complete |
+| CMS 2.7     | Custom visual variants                    | Complete |
+| CMS 2.8     | Integrated content creation workflow      | Complete |
+| CMS 2.9     | Sprite library and blank canvas           | Proposed |
+| CMS 2.10    | Frames, sprite sheets and tile animations | Proposed |
+| **CMS 3.0** | Complete content creation suite           | Planned  |
 
 Done when you can also create a custom tileset, map, characters, Pokémon graphics and
 animations, place them, validate, export, build and see them in an emulator.
+
+### Proposed: CMS 2.9, sprite library
+
+Graphics that belong to nothing yet, kept in the project's own `library` folder with a list
+in `library/library.json`, as looks are (2.7). Building ignores them.
+
+- Create one on a blank canvas of a size and kind the game accepts: character (walking,
+  turning or still), Pokémon front and back, Pokémon icon, trainer, or free.
+- Import a PNG or sprite sheet, or duplicate any image of the project.
+- Rename, group into folders, preview, draw and animate with the existing editors.
+- Use one where the game needs it: as a new character (2.4), a trainer's picture (2.5), or
+  a look of a Pokémon (2.7). Nothing that uses an image is changed until then.
+- Artwork for a Pokémon that is not a species yet: front, back, icon and animations, with
+  no change to species, the Pokédex or saved games.
+- Several looks of one species can exist at once. Choosing which the game has stays a
+  separate step, since standard pokecrystal shows one look for each species.
+
+### Proposed: CMS 2.10, frames, sheets and tile animations
+
+- Reorder and duplicate any frame, for library items and Pokémon fronts.
+- Export and import sprite sheets in the game's layout, with each frame's duration.
+- Directional previews for library characters, as the game would move them.
+- Animated objects of tilesets, such as water and flowers: preview and draw their frames.
+  Their timing is code in `engine/tilesets/tileset_anims.asm`, so it is shown, not edited.
+
+## Milestone 3: Engine extensions (future)
+
+Standard pokecrystal cannot do these. Each would be an opt-in change to the engine, shown
+as such, kept out of `packages/pokecrystal`, and never applied without asking.
+
+- **Runtime visual variants**: one species with several looks in the same game, chosen by
+  a map, an event or a flag. Needs room in the pictures' banks, a table of looks, and a way
+  to choose one that does not change saved games.
+- **Species Studio**: register a new species in repositories that can take one, with its
+  constants, base data, Pokédex entry and pictures.
+
+## Asset policy
+
+- Crystal Map Studio bundles no Pokémon graphics or ROMs. Its tests use original fixtures.
+- What users import, create or edit stays in their own repository, apart from the editor's
+  source, and is never uploaded anywhere.
 
 ## Modules
 
