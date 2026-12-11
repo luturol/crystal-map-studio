@@ -54,6 +54,10 @@ const MACROS = { frame: 'frame', setRepeat: 'setrepeat', goBack: 'dorepeat' } as
 const commandLine = (command: AnimationCommand) =>
   `\t${MACROS[command.type]} ${commandArguments(command).join(', ')}`;
 
+/** The contents of a file with an animation. */
+export const writeAnimation = (commands: readonly AnimationCommand[]): string =>
+  [...commands.map(commandLine), '\tendanim', ''].join('\n');
+
 /** Writes an animation, changing only what is different. */
 export function editAnimation(
   editor: AsmEditor,

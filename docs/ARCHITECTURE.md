@@ -132,6 +132,12 @@ Drawing makes a new PNG with every stroke, so that it can be undone like anythin
 Those PNGs are not compressed until they are saved, and `imageEdits.ts` remembers what each
 holds, so that none is decoded twice. Pictures that share a palette are recolored together.
 
+## Looks
+
+Other looks of Pokémon are files in the project's `variants` folder, and a list of them in
+`variants/pokemon.json`, since folders cannot be listed. Using one is an edit to the files
+that the game is built from, like any other.
+
 ## Animations
 
 `packages/animation` plays a Pokémon's animation as the game would, into a list of frames

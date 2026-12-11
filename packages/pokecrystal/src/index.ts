@@ -21,3 +21,11 @@ export { planExport, type FileChange, type ProjectChanges } from './exportProjec
 export { ASSET_CATEGORIES, loadAssets, type Asset, type AssetCategory } from './assets';
 export { readColors, to8Bits, readPaletteGroups, type PaletteGroup } from './palettes';
 export { readAnimation } from './animations';
+export {
+  isSameVariant,
+  lookFiles,
+  readLook,
+  VARIANTS_PATH,
+  writeVariants,
+  type Look,
+} from './variants';

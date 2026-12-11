@@ -89,6 +89,16 @@ export interface Icon {
   readonly imagePath: string | undefined;
 }
 
+/** Another look of a Pokémon, which is not in the game. */
+export interface PokemonVariant {
+  /** Whose it is, e.g. `chikorita`. */
+  readonly folder: string;
+  /** The name of its own folder, unique within that of the Pokémon. */
+  readonly id: string;
+  /** For people. */
+  readonly name: string;
+}
+
 export interface Project {
   readonly name: string;
   /** Bytes the game has for a map's blocks and its surroundings. */
@@ -101,6 +111,8 @@ export interface Project {
   readonly maxOutdoorSprites: number;
   readonly species: readonly Species[];
   readonly icons: readonly Icon[];
+  /** Absent if there is a list of them that was not understood. */
+  readonly variants: readonly PokemonVariant[] | undefined;
   readonly trainers: readonly TrainerClass[];
   /** What the game's font has. Empty if that is not known. */
   readonly glyphs: readonly string[];

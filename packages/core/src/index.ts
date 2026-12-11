@@ -26,6 +26,7 @@ export type {
   MapGroup,
   Project,
   Icon,
+  PokemonVariant,
   Species,
   Tileset,
   TimeOfDay,

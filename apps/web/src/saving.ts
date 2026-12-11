@@ -16,8 +16,11 @@ import {
 } from '@crystal-map-studio/core';
 import {
   AsmDocument,
+  lookFiles,
   planExport,
   readAnimation,
+  VARIANTS_PATH,
+  writeVariants,
   type Asset,
   type FileChange,
   type ProjectFiles,
@@ -64,6 +67,24 @@ export async function planSave(
       return [path, known ? await encodePng(known) : image] as const;
     }),
   );
+  const encoded = async (png: Uint8Array) => {
+    const known = knownImage(png);
+    return known ? encodePng(known) : png;
+  };
+  const variantFiles: [string, Uint8Array][] = [];
+  if (edits.newVariants.length + edits.removedVariants.length > 0) {
+    const list = withEdits(project, edits).variants;
+    // A list that was not understood is not to be lost.
+    if (list) variantFiles.push([VARIANTS_PATH, writeVariants(list)]);
+  }
+  for (const { look, ...variant } of edits.newVariants) {
+    const { front, back, ...rest } = look;
+    const pictures = {
+      front: await encoded(front),
+      ...(back && { back: await encoded(back) }),
+    };
+    variantFiles.push(...lookFiles(variant, { ...rest, ...pictures }));
+  }
   const newPaths = new Set(edits.newMaps.map(({ map }) => map.blocksPath));
   const changed = new Set(changedTilesetFiles(edits.tilesets));
   const { metatiles, collisions, paletteMaps } = tilesetOverrides(edits.tilesets);
@@ -76,6 +97,7 @@ export async function planSave(
         .filter(([path, document]) => newPaths.has(path) || isModified(document))
         .map(([path, document]) => [path, document.blocks] as const),
       ...only(metatiles, changed),
+      ...variantFiles,
       ...newImages,
       ...images,
     ]),

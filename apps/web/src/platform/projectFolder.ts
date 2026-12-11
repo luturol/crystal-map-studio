@@ -49,6 +49,19 @@ export function folderFromHandle(root: FileSystemDirectoryHandle): ProjectFolder
     return opening;
   };
 
+  /** Opens a folder, after creating it if it is not there. */
+  const createDirectory = async (path: string): Promise<FileSystemDirectoryHandle> => {
+    let parent = root;
+    let at = '';
+    for (const part of path.split('/').filter((name) => name !== '')) {
+      parent = await parent.getDirectoryHandle(part, { create: true });
+      at = at === '' ? part : `${at}/${part}`;
+      // It may be remembered as missing.
+      directories.set(at, Promise.resolve(parent));
+    }
+    return parent;
+  };
+
   return {
     name: root.name,
     async write(contents, onWritten) {
@@ -60,7 +73,7 @@ export function folderFromHandle(root: FileSystemDirectoryHandle): ProjectFolder
       }
       for (const { path, bytes } of contents) {
         const slash = path.lastIndexOf('/');
-        const parent = await directory(path.slice(0, Math.max(0, slash)));
+        const parent = await createDirectory(path.slice(0, Math.max(0, slash)));
         const handle = await parent.getFileHandle(path.slice(slash + 1), {
           create: true,
         });

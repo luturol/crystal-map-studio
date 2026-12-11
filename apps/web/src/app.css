@@ -1069,3 +1069,37 @@
 .icon-fields .gallery-list {
   width: 120px;
 }
+
+.look-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  padding: 0;
+  margin: 0 0 var(--space-2);
+  list-style: none;
+}
+
+.look-list li {
+  display: grid;
+  gap: var(--space-1);
+  justify-items: center;
+  padding: var(--space-2);
+  border: 1px solid var(--line);
+}
+
+.look-list .cms-link {
+  align-self: center;
+}
+
+.look-pictures {
+  display: flex;
+  gap: var(--space-1);
+  align-items: end;
+  min-height: 56px;
+}
+
+.look-form {
+  grid-template-columns: minmax(0, 320px) auto;
+  align-items: end;
+  justify-content: start;
+}

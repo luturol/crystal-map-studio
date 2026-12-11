@@ -143,6 +143,19 @@ animations.
   below the frames.
 - The icon is what the party shows, and maps. Drawing on it changes every Pokémon with it.
 
+### Looks
+
+A Pokémon can have several looks, of which the game has one. A look is its pictures, colors
+and animations.
+
+1. Under **Looks**, give the current one a name and choose **Save this look**.
+2. Change the Pokémon, and save that look too.
+3. Choose **Use** to put one in the game, in the place of the other, and save.
+
+If the current look is not among those saved, you are asked whether to keep it. Looks are in
+the project's `variants` folder, which building ignores. Deleting one takes it off the list,
+but leaves its files there.
+
 ## Save and build
 
 1. Choose **File → Save changes…** (⌘S or Ctrl+S) and look over the changes.

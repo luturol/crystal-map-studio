@@ -13,12 +13,14 @@ import {
   type EventLimits,
   type GameMap,
   type MapGroup,
+  type PokemonVariant,
   type LinkChanges,
   type Links,
   type Margins,
   type Project,
   type Size,
 } from '@crystal-map-studio/core';
+import { isSameVariant, VARIANTS_PATH, type Look } from '@crystal-map-studio/pokecrystal';
 
 import { changedTilesetFiles, NO_TILESET_EDITS, type TilesetEdits } from './tilesetEdits';
 
@@ -54,6 +56,12 @@ export interface Edits {
   readonly newPictures: readonly NewPicture[];
   /** The icons of species that were given another. */
   readonly speciesIcons: ReadonlyMap<string, string>;
+  readonly newVariants: readonly NewVariant[];
+  readonly removedVariants: readonly PokemonVariant[];
+}
+
+export interface NewVariant extends PokemonVariant {
+  readonly look: Look;
 }
 
 export interface TrainerPicture {
@@ -103,6 +111,8 @@ export const NO_EDITS: Edits = {
   trainerPictures: new Map(),
   newPictures: [],
   speciesIcons: new Map(),
+  newVariants: [],
+  removedVariants: [],
 };
 
 export const allMaps = (project: Project): GameMap[] =>
@@ -146,6 +156,12 @@ export function withEdits(project: Project, edits: Edits): Project {
         palette: edits.characterPalettes.get(sprite.id) ?? sprite.palette,
       }),
     ),
+    variants: project.variants && [
+      ...project.variants.filter(
+        (one) => !edits.removedVariants.some((removed) => isSameVariant(one, removed)),
+      ),
+      ...edits.newVariants,
+    ],
     species: project.species.map((one) => ({
       ...one,
       icon: edits.speciesIcons.get(one.id) ?? one.icon,
@@ -278,6 +294,39 @@ export const usedPictures = ({ newPictures, trainerPictures }: Edits): NewPictur
   const used = new Set(Array.from(trainerPictures.values(), ({ picture }) => picture));
   return newPictures.filter(({ picture }) => used.has(picture));
 };
+
+export const addVariant = (edits: Edits, variant: NewVariant): Edits => ({
+  ...edits,
+  newVariants: [...edits.newVariants, variant],
+});
+
+export function removeVariant(edits: Edits, variant: PokemonVariant): Edits {
+  const newVariants = edits.newVariants.filter((one) => !isSameVariant(one, variant));
+  if (newVariants.length < edits.newVariants.length) return { ...edits, newVariants };
+  return { ...edits, removedVariants: [...edits.removedVariants, variant] };
+}
+
+/** Replaces every color of a palette file. */
+export function replacePalette(
+  edits: Edits,
+  path: string,
+  original: readonly Color[],
+  current: readonly Color[],
+): Edits {
+  // A file cannot get longer or shorter.
+  if (current.length !== original.length) return edits;
+  const palettes = new Map(edits.palettes);
+  if (same(current, original)) palettes.delete(path);
+  else palettes.set(path, { original, current });
+  return { ...edits, palettes };
+}
+
+export const replaceAnimation = (
+  edits: Edits,
+  path: string,
+  original: readonly AnimationCommand[],
+  current: readonly AnimationCommand[],
+): Edits => editAnimation(edits, path, original, () => current);
 
 export function editSpeciesIcon(
   edits: Edits,
@@ -457,6 +506,9 @@ export function findUnsaved(project: Project, edits: Edits): Unsaved {
   );
   for (const path of edits.images.keys()) if (!unused.has(path)) files.add(path);
   for (const { imagePath } of pictures) files.add(imagePath);
+  if (edits.newVariants.length + edits.removedVariants.length > 0) {
+    files.add(VARIANTS_PATH);
+  }
   if (edits.speciesIcons.size > 0) files.add('data/pokemon/menu_icons.asm');
   if (edits.trainerNames.size > 0) files.add('data/trainers/class_names.asm');
   if (edits.trainerPictures.size > 0) {

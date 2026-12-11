@@ -246,14 +246,13 @@ Durations and repeats were confirmed by timing them in an emulator.
 
 ## To research
 
-| Question                                                      | Before        |
-| ------------------------------------------------------------- | ------------- |
-| Which other popular forks should be supported?                | CMS 2.0       |
-| What must change to register a new tileset?                   | After CMS 2.0 |
-| What OAM and VRAM limits apply to sprites on screen?          | CMS 2.4       |
-| What must change to register a sprite or trainer class?       | CMS 2.4, 2.5  |
-| Which front sprite sizes and frame counts are valid?          | CMS 2.6       |
-| What would an engine extension for visual variants look like? | CMS 2.7       |
+| Question                                                | Before        |
+| ------------------------------------------------------- | ------------- |
+| Which other popular forks should be supported?          | CMS 2.0       |
+| What must change to register a new tileset?             | After CMS 2.0 |
+| What OAM and VRAM limits apply to sprites on screen?    | CMS 2.4       |
+| What must change to register a sprite or trainer class? | CMS 2.4, 2.5  |
+| Which front sprite sizes and frame counts are valid?    | CMS 2.6       |
 
 ## Risks
 

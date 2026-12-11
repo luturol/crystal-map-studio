@@ -8,7 +8,7 @@ import {
   type IndexedImage,
 } from '@crystal-map-studio/assets';
 import type { Cell, Color, Project } from '@crystal-map-studio/core';
-import type { Asset, ProjectFiles } from '@crystal-map-studio/pokecrystal';
+import type { Asset, Look, ProjectFiles } from '@crystal-map-studio/pokecrystal';
 import { useMemo, useState } from 'react';
 
 import { Frame } from './Animation';
@@ -17,6 +17,8 @@ import { ColorInput } from './ColorInput';
 import { readable } from './format';
 import { editImage, knownImage, recolorImages } from './imageEdits';
 import { editAnimation, editPalette, editSpeciesIcon, type Edits } from './mapEdits';
+import type { LookTargets } from './looks';
+import { LooksPanel } from './LooksPanel';
 import { usePaletteFile } from './PaletteView';
 import { isPokemonEdited, type Pokemon } from './pokemon';
 import { GRAYS, useImages } from './spriteImages';
@@ -239,7 +241,7 @@ function IconFields(
 function Details(props: StudioProps & { readonly one: Pokemon; readonly front: Asset }) {
   const { files, assets, edits, one, front, onOpenAsset } = props;
   const { folder, name, species, back } = one;
-  const { image, original, originals, error, isMissing } = useImages(
+  const { image, png, original, originals, error, isMissing } = useImages(
     front,
     assets,
     files,
@@ -268,6 +270,53 @@ function Details(props: StudioProps & { readonly one: Pokemon; readonly front: A
   const backPng =
     back && (edits.images.get(back.path)?.current ?? originals?.get(back.path));
   const backImage = backPng ? knownImage(backPng) : undefined;
+
+  const shinyColors =
+    (shinyPath === undefined ? undefined : edits.palettes.get(shinyPath)?.current) ??
+    shinyFile?.colors;
+  const entranceNow =
+    (paths && edits.animations.get(paths.entrance)?.current) ?? entrance ?? undefined;
+  const idleNow =
+    (paths && edits.animations.get(paths.idle)?.current) ?? idle ?? undefined;
+  const isKnown =
+    originals !== undefined &&
+    (shinyPath === undefined || shinyFile !== undefined) &&
+    (!paths || (entrance !== undefined && idle !== undefined));
+  const look = useMemo(
+    (): Look | undefined =>
+      png && isKnown
+        ? {
+            front: png,
+            ...(backPng && { back: backPng }),
+            ...(shinyColors && { shiny: shinyColors }),
+            ...(entranceNow && { entrance: entranceNow }),
+            ...(idleNow && { idle: idleNow }),
+          }
+        : undefined,
+    [png, backPng, shinyColors, entranceNow, idleNow, isKnown],
+  );
+  const backOriginal = back && originals?.get(back.path);
+  const targets: LookTargets | undefined =
+    original && isKnown
+      ? {
+          front: { path: front.path, original },
+          back:
+            back && backOriginal
+              ? { path: back.path, original: backOriginal }
+              : undefined,
+          shiny:
+            shinyPath !== undefined && shinyFile
+              ? { path: shinyPath, original: shinyFile.colors }
+              : undefined,
+          entrance:
+            paths && entrance ? { path: paths.entrance, original: entrance } : undefined,
+          idle: paths && idle ? { path: paths.idle, original: idle } : undefined,
+        }
+      : undefined;
+  const variants = useMemo(
+    () => props.project.variants?.filter((one) => one.folder === folder),
+    [props.project.variants, folder],
+  );
 
   const dispatch = (change: (before: Edits) => Edits, stroke?: number) => {
     edits.dispatch({
@@ -380,6 +429,16 @@ function Details(props: StudioProps & { readonly one: Pokemon; readonly front: A
               onRemove={canRemove ? remove : undefined}
             />
           )}
+          <LooksPanel
+            folder={folder}
+            variants={variants}
+            files={files}
+            edits={edits.edits}
+            look={look}
+            targets={targets}
+            isOriginal={!isPokemonEdited(one, edits.edits)}
+            dispatch={dispatch}
+          />
           <h3>Colors</h3>
           <div className="pokemon-colors">
             {own?.[1] && own[2] && (

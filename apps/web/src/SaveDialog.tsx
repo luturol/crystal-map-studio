@@ -30,7 +30,7 @@ function describeError(error: unknown, fallback: string): string {
   return fallback;
 }
 
-const isText = (path: string) => /\.asm$/.test(path);
+const isText = (path: string) => /\.(asm|json|pal)$/.test(path);
 
 function Change({ change }: { readonly change: FileChange }) {
   const { path, before, after } = change;

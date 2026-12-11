@@ -475,10 +475,10 @@ export function App({
           assets={assets}
           onCancel={closeDialog}
           onSaved={() => {
-            closeDialog();
+            // Open until then, since edits made meanwhile would be lost.
             void reload(() => {
               edits.dispatch({ type: 'reset' });
-            });
+            }).then(closeDialog);
           }}
         />
       )}
