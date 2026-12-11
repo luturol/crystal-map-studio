@@ -1,9 +1,25 @@
-import type { TimeOfDay } from '@crystal-map-studio/core';
+import type { Brush, TimeOfDay } from '@crystal-map-studio/core';
 
 export const MIN_ZOOM = 1;
 export const MAX_ZOOM = 8;
 
+export const TOOLS = [
+  { id: 'paint', label: 'Paint', key: 'p' },
+  { id: 'fill', label: 'Fill', key: 'f' },
+  { id: 'rectangle', label: 'Rectangle', key: 'r' },
+  { id: 'pick', label: 'Pick', key: 'i' },
+] as const;
+
+export type ToolId = (typeof TOOLS)[number]['id'];
+
+/** Block numbers mean nothing in another tileset. */
+export interface TilesetBrush extends Brush {
+  readonly tilesetId: string;
+}
+
 export interface MapViewOptions {
+  readonly tool: ToolId;
+  readonly brush?: TilesetBrush;
   /** Screen pixels per map pixel. Whole numbers only. */
   readonly zoom: number;
   readonly grid: boolean;
@@ -14,6 +30,7 @@ export interface MapViewOptions {
 }
 
 export const DEFAULT_MAP_VIEW: MapViewOptions = {
+  tool: 'paint',
   zoom: 2,
   grid: false,
   time: 'day',

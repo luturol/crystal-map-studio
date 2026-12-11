@@ -288,3 +288,38 @@ button {
   color: var(--accent);
   text-decoration: underline;
 }
+
+.cms-tree-note {
+  font-size: var(--text-sm);
+  color: var(--warning);
+}
+
+.cms-dialog {
+  max-width: 400px;
+  padding: var(--space-4);
+  color: var(--text);
+  background: var(--panel);
+  border: 1px solid var(--line-strong);
+  border-radius: 3px;
+}
+
+.cms-dialog::backdrop {
+  background: rgb(0 0 0 / 45%);
+}
+
+.cms-dialog h2 {
+  margin-bottom: var(--space-2);
+  font-size: var(--text-md);
+  font-weight: 600;
+}
+
+.cms-dialog-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  margin-top: var(--space-4);
+}
+
+.cms-dialog-actions .cms-link {
+  align-self: auto;
+}

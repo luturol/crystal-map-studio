@@ -117,6 +117,85 @@
   font-variant-numeric: tabular-nums;
 }
 
+.map-editor {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.map-area {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+.map-area .cms-panel {
+  border-left: 1px solid var(--line);
+}
+
+.map-tools {
+  display: flex;
+}
+
+.map-tools button {
+  padding: 2px var(--space-2);
+  border: 1px solid var(--line-strong);
+  margin-left: -1px;
+}
+
+.map-tools button:hover {
+  background: var(--hover);
+}
+
+.map-tools [aria-pressed='true'] {
+  color: var(--on-accent);
+  background: var(--accent);
+}
+
+.map-tools :focus-visible {
+  position: relative;
+  outline-offset: 1px;
+}
+
+.map-cursor {
+  position: absolute;
+  box-sizing: border-box;
+  pointer-events: none;
+  border: 2px solid #fff;
+  outline: 1px solid #000;
+}
+
+.palette {
+  position: relative;
+  flex: none;
+}
+
+.palette canvas {
+  display: block;
+  width: 100%;
+  image-rendering: pixelated;
+}
+
+.palette [role='option'] {
+  position: absolute;
+  box-sizing: border-box;
+}
+
+.palette [role='option']:hover {
+  box-shadow: inset 0 0 0 1px #fff;
+}
+
+.palette [aria-selected='true'] {
+  border: 2px solid #fff;
+  outline: 2px solid #000;
+  outline-offset: -4px;
+}
+
+.shell-unsaved {
+  color: var(--warning);
+}
+
 .map-notice {
   flex: none;
   padding: var(--space-1) var(--space-2);
@@ -127,6 +206,7 @@
 .map-viewport {
   display: grid;
   flex: 1;
+  min-width: 0;
   min-height: 0;
   padding: var(--space-4);
   overflow: auto;
@@ -269,7 +349,12 @@
     order: -1;
   }
 
+  .map-area {
+    flex-direction: column;
+  }
+
   .map-viewport {
+    flex: none;
     height: 60dvh;
   }
 

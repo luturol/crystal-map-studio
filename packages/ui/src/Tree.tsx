@@ -4,6 +4,8 @@ export interface TreeNode {
   /** Unique within the tree. */
   readonly id: string;
   readonly label: string;
+  /** A short remark shown after the label. */
+  readonly note?: string;
   /** Present on branches, which expand rather than being selected. */
   readonly children?: readonly TreeNode[];
 }
@@ -137,6 +139,7 @@ export function Tree({
           }}
         >
           {node.label}
+          {node.note !== undefined && <span className="cms-tree-note"> {node.note}</span>}
         </li>
       ))}
     </ul>

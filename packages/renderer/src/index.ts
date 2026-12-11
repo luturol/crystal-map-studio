@@ -1,1 +1,6 @@
-export { BLOCK_PIXELS, renderMap, type RenderedMap } from './renderMap';
+export {
+  BLOCK_PIXELS,
+  countIncompleteBlocks,
+  renderMap,
+  type RenderedMap,
+} from './renderMap';

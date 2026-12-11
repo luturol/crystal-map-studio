@@ -248,7 +248,7 @@ export function createArtworkLoader(
       return {
         width: map.width,
         height: map.height,
-        blocks: blocks.slice(0, map.width * map.height),
+        blocks,
         borderBlock: parseNumber(map.borderBlock),
         tileset: { ...art, palettes },
         notices,

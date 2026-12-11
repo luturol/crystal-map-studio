@@ -7,7 +7,7 @@ import {
   createArtworkLoader,
   loadProject,
 } from '@crystal-map-studio/pokecrystal';
-import { renderMap } from '@crystal-map-studio/renderer';
+import { countIncompleteBlocks, renderMap } from '@crystal-map-studio/renderer';
 import { describe, expect, it } from 'vitest';
 
 import { diskFiles } from './projectFiles';
@@ -38,7 +38,8 @@ describe.skipIf(!root)('a real pokecrystal checkout', () => {
     for (const map of project.mapGroups.flatMap((group) => group.maps)) {
       for (const time of ['morning', 'day', 'night', 'dark'] as const) {
         const artwork = await loader.loadMap(map, time);
-        const { incompleteBlocks } = renderMap(artwork);
+        const incompleteBlocks = countIncompleteBlocks(artwork);
+        expect(renderMap(artwork).width).toBe(map.width * 32);
         if (incompleteBlocks > 0) problems.push(`${map.id}: ${incompleteBlocks} blocks`);
         problems.push(...artwork.notices);
       }

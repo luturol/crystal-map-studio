@@ -58,7 +58,7 @@ enough to design it well.
 **Engine extensions**, such as visual variants of a species, will live outside
 `packages/pokecrystal`, so standard projects can never receive nonstandard output.
 
-**State** is plain React state until CMS 1.3 introduces undo and shows what is needed.
+**State** is plain React state. Undo, in CMS 1.3, needed only one reducer.
 
 **Preferences** are stored in IndexedDB and checked field by field when read. If storage
 is blocked, the application uses defaults.
@@ -94,6 +94,16 @@ fingerprinting. The decoder accepts only grayscale images, like pokecrystal's ow
 Anything missing is left transparent and counted, so one bad block does not hide a map. If
 `LoadSpecialMapPalette` was changed beyond what the editor follows, the map is drawn in
 ordinary colors with a notice.
+
+## How a map is edited
+
+Editing operations are plain functions in `packages/core`. A `BlockDocument` holds one
+block file: its original bytes, its current ones, and the edits that can be undone or
+redone. Documents belong to block files rather than maps, because maps can share a file.
+Changes made in one drag have the same stroke number, so they undo together.
+
+`useMapEdits`, in `apps/web`, keeps the documents in memory until the project is closed.
+Nothing is written before CMS 1.9. A map whose block file is too short is not editable.
 
 ## Non-destructive editing policy
 

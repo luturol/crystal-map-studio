@@ -1,5 +1,12 @@
-import { MenuBar, Panel, ResizeHandle, Tabs, type Menu } from '@crystal-map-studio/ui';
-import { useState } from 'react';
+import {
+  ConfirmDialog,
+  MenuBar,
+  Panel,
+  ResizeHandle,
+  Tabs,
+  type Menu,
+} from '@crystal-map-studio/ui';
+import { useEffect, useState } from 'react';
 
 import { Explorer } from './Explorer';
 import { Inspector } from './Inspector';
@@ -15,6 +22,7 @@ import { chooseProjectFolder, type ProjectFolder } from './platform/projectFolde
 import { shortcutLabel, useShortcuts } from './shortcuts';
 import { Stage } from './Stage';
 import { usePreferences } from './usePreferences';
+import { useMapEdits } from './useMapEdits';
 import { useProject } from './useProject';
 import { Validation } from './Validation';
 import { WORKSPACES, type WorkspaceId } from './workspaces';
@@ -58,18 +66,41 @@ export function App({
   const [mapId, setMapId] = useState<string>();
   const [tilesetId, setTilesetId] = useState<string>();
 
-  const openProject = () => {
+  const edits = useMapEdits();
+  const unsaved = edits.modified.size;
+  const [leaving, setLeaving] = useState<'open' | 'close'>();
+
+  useEffect(() => {
+    if (unsaved === 0) return;
+    const warn = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+    };
+    window.addEventListener('beforeunload', warn);
+    return () => {
+      window.removeEventListener('beforeunload', warn);
+    };
+  }, [unsaved]);
+
+  const openNow = () => {
     void open().then((opened) => {
       if (!opened) return;
+      edits.dispatch({ type: 'reset' });
       setMapId(undefined);
       setTilesetId(undefined);
     });
   };
-  useShortcuts((id) => {
-    if (id === 'openProject') openProject();
-    else togglePanel(id);
-  });
-
+  const closeNow = () => {
+    edits.dispatch({ type: 'reset' });
+    close();
+  };
+  const openProject = () => {
+    if (unsaved > 0) setLeaving('open');
+    else openNow();
+  };
+  const closeProject = () => {
+    if (unsaved > 0) setLeaving('close');
+    else closeNow();
+  };
   const { panels, sizes, theme } = preferences;
   const workspace = WORKSPACES.find(({ id }) => id === workspaceId) ?? WORKSPACES[0];
   const map =
@@ -81,6 +112,16 @@ export function App({
       ? project?.tilesets.find(({ id }) => id === tilesetId)
       : undefined;
   const mapCount = project?.mapGroups.flatMap(({ maps }) => maps).length;
+
+  useShortcuts((id) => {
+    if (leaving) return;
+    if (id === 'openProject') openProject();
+    else if (id === 'undo' || id === 'redo') {
+      if (map) edits.dispatch({ type: id, path: map.blocksPath });
+    } else togglePanel(id);
+  });
+
+  const document = map && edits.documents.get(map.blocksPath);
 
   const panelItem = (id: PanelId) => ({
     kind: 'checkbox' as const,
@@ -106,9 +147,21 @@ export function App({
           kind: 'action',
           label: 'Close project',
           disabled: !project,
-          onSelect: close,
+          onSelect: closeProject,
         },
       ],
+    },
+    {
+      label: 'Edit',
+      items: (['undo', 'redo'] as const).map((id) => ({
+        kind: 'action',
+        label: id === 'undo' ? 'Undo' : 'Redo',
+        hint: shortcutLabel(id),
+        disabled: !document?.[id === 'undo' ? 'undoable' : 'redoable'].length,
+        onSelect: () => {
+          if (map) edits.dispatch({ type: id, path: map.blocksPath });
+        },
+      })),
     },
     {
       label: 'View',
@@ -185,6 +238,7 @@ export function App({
                   project={project}
                   workspaceId={workspace.id}
                   selectedId={workspace.id === 'maps' ? mapId : tilesetId}
+                  modified={edits.modified}
                   onSelect={workspace.id === 'maps' ? setMapId : setTilesetId}
                 />
               </Panel>
@@ -196,6 +250,7 @@ export function App({
             workspace={workspace}
             project={project}
             artwork={artwork}
+            edits={edits}
             map={map}
             tileset={tileset}
             loading={loading}
@@ -234,12 +289,35 @@ export function App({
                 ? `${project.name}: ${mapCount} maps, ${project.tilesets.length} tilesets`
                 : 'No project open'}
         </span>
+        {unsaved > 0 && (
+          <span className="shell-unsaved">
+            {unsaved === 1 ? '1 map file edited' : `${unsaved} map files edited`}, not
+            saved. Saving is planned for CMS 1.9.
+          </span>
+        )}
         <span>
           {detectFolderAccess() === 'read-write'
             ? 'Direct folder access: supported by this browser'
             : 'Direct folder access: not supported by this browser'}
         </span>
       </footer>
+
+      {leaving && (
+        <ConfirmDialog
+          title="Discard your edits?"
+          message={`${unsaved === 1 ? '1 map file has' : `${unsaved} map files have`} edits that cannot be saved yet. They will be lost.`}
+          confirmLabel="Discard edits"
+          cancelLabel="Keep editing"
+          onCancel={() => {
+            setLeaving(undefined);
+          }}
+          onConfirm={() => {
+            setLeaving(undefined);
+            if (leaving === 'open') openNow();
+            else closeNow();
+          }}
+        />
+      )}
     </div>
   );
 }

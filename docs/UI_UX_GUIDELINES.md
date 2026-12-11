@@ -46,7 +46,7 @@ Tokens are in `packages/ui/src/styles.css`. Use them instead of literal values.
 - An unfinished feature may appear only as text, or as a disabled menu item naming its
   phase.
 - Empty states say what belongs there and, when possible, how to begin.
-- Unsaved changes must be visible at all times, from CMS 1.3.
+- Unsaved changes are visible at all times, and discarding them needs confirmation.
 
 ## Writing
 
@@ -55,16 +55,22 @@ one name everywhere.
 
 ## Keyboard
 
-| Action                     | macOS                       | Windows, Linux         |
-| -------------------------- | --------------------------- | ---------------------- |
-| Open project folder        | ⌘O                          | Ctrl+O                 |
-| Toggle project explorer    | ⌘B                          | Ctrl+B                 |
-| Toggle inspector           | ⌘I                          | Ctrl+I                 |
-| Toggle validation          | ⌘J                          | Ctrl+J                 |
-| Zoom, with the map focused | + and −                     | + and −                |
-| Zoom at the pointer        | ⌘ or Ctrl + wheel, or pinch | Ctrl + wheel, or pinch |
+| Action                          | macOS                       | Windows, Linux         |
+| ------------------------------- | --------------------------- | ---------------------- |
+| Open project folder             | ⌘O                          | Ctrl+O                 |
+| Toggle project explorer         | ⌘B                          | Ctrl+B                 |
+| Toggle inspector                | ⌘I                          | Ctrl+I                 |
+| Toggle validation               | ⌘J                          | Ctrl+J                 |
+| Undo, redo                      | ⌘Z, ⇧⌘Z                     | Ctrl+Z, Ctrl+Shift+Z   |
+| Paint, fill, rectangle, pick    | P, F, R, I                  | P, F, R, I             |
+| Move over the map, use the tool | Arrows, Enter or Space      | Arrows, Enter or Space |
+| Pick blocks with any tool       | Right-drag                  | Right-drag             |
+| Cancel a rectangle or pick      | Escape                      | Escape                 |
+| Zoom, with the map focused      | + and −                     | + and −                |
+| Zoom at the pointer             | ⌘ or Ctrl + wheel, or pinch | Ctrl + wheel, or pinch |
 
-Shortcuts appear in menus, and do nothing while the user is typing.
+Shortcuts appear in menus or tooltips, and do nothing while the user is typing. Those that
+are a single key work only while focus is in the map editor.
 
 ## Accessibility
 

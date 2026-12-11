@@ -2,7 +2,7 @@
 import type { MapArtwork } from '@crystal-map-studio/core';
 import { describe, expect, it } from 'vitest';
 
-import { renderMap } from './renderMap';
+import { countIncompleteBlocks, renderMap } from './renderMap';
 
 const solid = (color: number) => new Uint8Array(64).fill(color);
 
@@ -75,10 +75,10 @@ describe('renderMap', () => {
     ],
   ])('leaves %s transparent and counts them', (_, artwork) => {
     expect(pixel(artwork, 32, 0)).toEqual([0, 0, 0, 0]);
-    expect(renderMap(artwork).incompleteBlocks).toBeGreaterThan(0);
+    expect(countIncompleteBlocks(artwork)).toBeGreaterThan(0);
   });
 
   it('counts nothing when all is present', () => {
-    expect(renderMap(ARTWORK).incompleteBlocks).toBe(0);
+    expect(countIncompleteBlocks(ARTWORK)).toBe(0);
   });
 });

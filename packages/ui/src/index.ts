@@ -1,3 +1,4 @@
+export { ConfirmDialog, type ConfirmDialogProps } from './ConfirmDialog';
 export { MenuBar, type Menu, type MenuBarProps, type MenuItem } from './MenuBar';
 export { Panel, type PanelProps } from './Panel';
 export { ResizeHandle, type ResizeHandleProps } from './ResizeHandle';

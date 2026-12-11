@@ -4,12 +4,14 @@ import { useState } from 'react';
 
 import { MapView } from './MapView';
 import { DEFAULT_MAP_VIEW } from './mapViewOptions';
+import type { MapEdits } from './useMapEdits';
 import type { Workspace } from './workspaces';
 
 export interface StageProps {
   readonly workspace: Workspace;
   readonly project: Project | undefined;
   readonly artwork: ArtworkLoader | undefined;
+  readonly edits: MapEdits;
   readonly map: GameMap | undefined;
   readonly tileset: Tileset | undefined;
   readonly loading: boolean;
@@ -96,7 +98,7 @@ function StageContent({
 export function Stage(props: StageProps) {
   // Kept here so that it survives choosing another map.
   const [view, setView] = useState(DEFAULT_MAP_VIEW);
-  const { workspace, artwork, map, loading, error } = props;
+  const { workspace, project, artwork, edits, map, loading, error } = props;
   const drawn = !loading && error === undefined && artwork && map;
   return (
     <div
@@ -110,7 +112,15 @@ export function Stage(props: StageProps) {
         <MapView
           key={map.id}
           map={map}
+          sharedWith={
+            project?.mapGroups
+              .flatMap(({ maps }) => maps)
+              .filter(
+                ({ id, blocksPath }) => blocksPath === map.blocksPath && id !== map.id,
+              ).length ?? 0
+          }
           artwork={artwork}
+          edits={edits}
           view={view}
           onViewChange={setView}
         />

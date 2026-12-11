@@ -6,6 +6,7 @@ Follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- CMS 1.3: paint, fill and copy map blocks, with undo. Edits are kept in memory only.
 - CMS 1.2: view maps in their game colors at any time of day, with zoom and a block grid.
 - CMS 1.1: open a pokecrystal folder, browse its maps and tilesets, and see problems found
   in them.

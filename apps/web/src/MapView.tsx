@@ -1,15 +1,50 @@
-import type { GameMap, MapArtwork, TimeOfDay } from '@crystal-map-studio/core';
+import {
+  brushChanges,
+  lineCells,
+  pickBrush,
+  rectangleCells,
+  regionCells,
+  stampCells,
+  type Brush,
+  type Cell,
+  type GameMap,
+  type MapArtwork,
+  type TimeOfDay,
+} from '@crystal-map-studio/core';
 import { ProjectFormatError, type ArtworkLoader } from '@crystal-map-studio/pokecrystal';
-import { BLOCK_PIXELS, renderMap, type RenderedMap } from '@crystal-map-studio/renderer';
-import { useEffect, useEffectEvent, useRef, useState } from 'react';
+import { BLOCK_PIXELS, countIncompleteBlocks } from '@crystal-map-studio/renderer';
+import {
+  useEffect,
+  useEffectEvent,
+  useMemo,
+  useRef,
+  useState,
+  type PointerEvent,
+  type KeyboardEvent,
+} from 'react';
 import { flushSync } from 'react-dom';
 
-import { MAX_ZOOM, MIN_ZOOM, type MapViewOptions } from './mapViewOptions';
+import { ArtworkCanvas } from './ArtworkCanvas';
+import { BlockPalette } from './BlockPalette';
+import { formatBlock } from './format';
+import {
+  MAX_ZOOM,
+  MIN_ZOOM,
+  TOOLS,
+  type MapViewOptions,
+  type ToolId,
+} from './mapViewOptions';
+import type { MapEdits } from './useMapEdits';
 
-interface Drawing {
-  readonly artwork: MapArtwork;
-  readonly image: RenderedMap;
+/** A drag, or a rectangle started from the keyboard. */
+interface Stroke {
+  readonly id: number;
+  readonly tool: ToolId;
+  readonly start: Cell;
 }
+
+/** Unique for as long as the page is open, as undo needs. */
+let lastStroke = 0;
 
 /** Pixels of scrolling that change the zoom by one step. */
 const WHEEL_STEP = 50;
@@ -22,12 +57,12 @@ function describeError(error: unknown): string {
 
 /** Keeps the last drawing while the next one loads. */
 function useDrawing(loader: ArtworkLoader, map: GameMap, time: TimeOfDay) {
-  const [state, setState] = useState<{ drawing?: Drawing; error?: string }>({});
+  const [state, setState] = useState<{ artwork?: MapArtwork; error?: string }>({});
   useEffect(() => {
     let current = true;
     loader.loadMap(map, time).then(
       (artwork) => {
-        if (current) setState({ drawing: { artwork, image: renderMap(artwork) } });
+        if (current) setState({ artwork });
       },
       (error: unknown) => {
         if (current) setState({ error: describeError(error) });
@@ -39,26 +74,6 @@ function useDrawing(loader: ArtworkLoader, map: GameMap, time: TimeOfDay) {
   }, [loader, map, time]);
   return state;
 }
-
-function MapCanvas({ image, label }: { image: RenderedMap; label: string }) {
-  const ref = useRef<HTMLCanvasElement>(null);
-  useEffect(() => {
-    ref.current
-      ?.getContext('2d')
-      ?.putImageData(new ImageData(image.data, image.width, image.height), 0, 0);
-  }, [image]);
-  return (
-    <canvas
-      ref={ref}
-      width={image.width}
-      height={image.height}
-      role="img"
-      aria-label={label}
-    />
-  );
-}
-
-const hex = (block: number) => `$${block.toString(16).padStart(2, '0').toUpperCase()}`;
 
 interface TimeControlProps {
   readonly map: GameMap;
@@ -102,12 +117,24 @@ function TimeControl({ map, view, onViewChange }: TimeControlProps) {
 
 export interface MapViewProps {
   readonly map: GameMap;
+  /** How many other maps use the same block file. */
+  readonly sharedWith: number;
   readonly artwork: ArtworkLoader;
+  readonly edits: MapEdits;
   readonly view: MapViewOptions;
   readonly onViewChange: (view: MapViewOptions) => void;
 }
 
-export function MapView({ map, artwork: loader, view, onViewChange }: MapViewProps) {
+const DEFAULT_BRUSH: Brush = { width: 1, height: 1, blocks: [1] };
+
+export function MapView({
+  map,
+  sharedWith,
+  artwork: loader,
+  edits,
+  view,
+  onViewChange,
+}: MapViewProps) {
   // Flash shows a dark map in its night colors. See ReplaceTimeOfDayPals.
   const time =
     map.fixedTime === 'dark'
@@ -115,12 +142,20 @@ export function MapView({ map, artwork: loader, view, onViewChange }: MapViewPro
         ? 'night'
         : 'dark'
       : (map.fixedTime ?? view.time);
-  const { drawing, error } = useDrawing(loader, map, time);
-  const [pointer, setPointer] = useState<{ x: number; y: number }>();
+  const { artwork: loaded, error } = useDrawing(loader, map, time);
+  const edited = edits.documents.get(map.blocksPath)?.blocks;
+  const artwork = useMemo(
+    () => loaded && (edited ? { ...loaded, blocks: edited } : loaded),
+    [loaded, edited],
+  );
+  const [cursor, setCursor] = useState<Cell>();
+  const [stroke, setStroke] = useState<Stroke>();
+  const lastCell = useRef<Cell>(undefined);
   const viewport = useRef<HTMLDivElement>(null);
   const picture = useRef<HTMLDivElement>(null);
   const wheel = useRef(0);
-  const { zoom, grid } = view;
+  const { zoom, grid, tool } = view;
+  const brush = view.brush?.tilesetId === map.tilesetId ? view.brush : DEFAULT_BRUSH;
 
   /** Zooms while keeping the same point of the map under the given position. */
   const zoomBy = (steps: number, at?: { x: number; y: number }) => {
@@ -153,7 +188,7 @@ export function MapView({ map, artwork: loader, view, onViewChange }: MapViewPro
     wheel.current = 0;
     zoomBy(steps, { x: event.clientX, y: event.clientY });
   });
-  const drawn = drawing !== undefined;
+  const drawn = artwork !== undefined;
   useEffect(() => {
     const element = viewport.current;
     if (!element) return;
@@ -167,7 +202,7 @@ export function MapView({ map, artwork: loader, view, onViewChange }: MapViewPro
     };
   }, [drawn]);
 
-  if (error !== undefined || !drawing) {
+  if (error !== undefined || !artwork) {
     return (
       <div className="map-viewport">
         <div className="screen">
@@ -185,10 +220,10 @@ export function MapView({ map, artwork: loader, view, onViewChange }: MapViewPro
     );
   }
 
-  const { artwork, image } = drawing;
-  const block = pointer && artwork.blocks[pointer.y * map.width + pointer.x];
+  const { blocks } = artwork;
   const gridSize = BLOCK_PIXELS * zoom;
-  const { incompleteBlocks } = image;
+  const editable = blocks.length >= map.width * map.height;
+  const incompleteBlocks = countIncompleteBlocks(artwork);
   const notices = [
     ...artwork.notices,
     ...(incompleteBlocks > 0
@@ -196,12 +231,162 @@ export function MapView({ map, artwork: loader, view, onViewChange }: MapViewPro
           `${incompleteBlocks === 1 ? '1 block uses' : `${incompleteBlocks} blocks use`} graphics this tileset does not have, shown as checks.`,
         ]
       : []),
+    ...(editable
+      ? []
+      : [`This map cannot be edited, because ${map.blocksPath} is too short for it.`]),
+    ...(sharedWith > 0
+      ? [
+          `Editing this map also changes ${sharedWith === 1 ? '1 other map' : `${sharedWith} other maps`}, because they share ${map.blocksPath}.`,
+        ]
+      : []),
   ];
 
+  const inMap = ({ x, y }: Cell) => x >= 0 && y >= 0 && x < map.width && y < map.height;
+  const clamp = ({ x, y }: Cell): Cell => ({
+    x: Math.min(map.width - 1, Math.max(0, x)),
+    y: Math.min(map.height - 1, Math.max(0, y)),
+  });
+  const setBrush = (next: Brush) => {
+    onViewChange({ ...view, brush: { ...next, tilesetId: map.tilesetId } });
+  };
+
+  const apply = (cells: readonly Cell[], { id, start }: Stroke) => {
+    if (!editable || cells.length === 0) return;
+    edits.dispatch({
+      type: 'apply',
+      path: map.blocksPath,
+      original: blocks,
+      changes: brushChanges(brush, map, cells, start),
+      stroke: id,
+    });
+  };
+  const paint = (from: Cell, to: Cell, current: Stroke) => {
+    apply(
+      lineCells(from, to).flatMap((cell) => stampCells(brush, cell, current.start)),
+      current,
+    );
+  };
+
+  /** Starts using a tool. Returns whether it continues until it is finished. */
+  const begin = (cell: Cell, withTool: ToolId, byKeyboard = false): boolean => {
+    const next: Stroke = { id: ++lastStroke, tool: withTool, start: cell };
+    if (withTool === 'fill') {
+      apply(regionCells(blocks, map, cell), next);
+      return false;
+    }
+    if (withTool === 'paint') paint(cell, cell, next);
+    if (withTool === 'paint' && byKeyboard) return false;
+    lastCell.current = cell;
+    setStroke(next);
+    return true;
+  };
+  const finish = (cell: Cell, current: Stroke) => {
+    setStroke(undefined);
+    if (current.tool === 'rectangle') apply(rectangleCells(current.start, cell), current);
+    if (current.tool === 'pick') setBrush(pickBrush(blocks, map, current.start, cell));
+  };
+
+  const cellAt = ({ clientX, clientY }: PointerEvent): Cell => {
+    const box = picture.current?.getBoundingClientRect();
+    return {
+      x: Math.floor((clientX - (box?.left ?? 0)) / gridSize),
+      y: Math.floor((clientY - (box?.top ?? 0)) / gridSize),
+    };
+  };
+  const onPointerDown = (event: PointerEvent<HTMLDivElement>) => {
+    // Touch scrolls the map instead.
+    if (event.pointerType === 'touch' || (event.button !== 0 && event.button !== 2))
+      return;
+    if (stroke) return;
+    const cell = cellAt(event);
+    if (!inMap(cell)) return;
+    if (begin(cell, event.button === 2 ? 'pick' : tool)) {
+      event.currentTarget.setPointerCapture(event.pointerId);
+    }
+  };
+  const onPointerMove = (event: PointerEvent) => {
+    const exact = cellAt(event);
+    if (stroke?.tool === 'paint') {
+      // Not clamped, so that leaving the map does not paint along its edge.
+      const from = lastCell.current ?? exact;
+      if (from.x === exact.x && from.y === exact.y) return;
+      paint(from, exact, stroke);
+      lastCell.current = exact;
+    }
+    const cell = stroke ? clamp(exact) : exact;
+    if (!inMap(cell)) return;
+    setCursor((last) => (last?.x === cell.x && last.y === cell.y ? last : cell));
+  };
+
+  const onMapKeyDown = (event: KeyboardEvent) => {
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
+    const moves: Partial<Record<string, Cell>> = {
+      ArrowLeft: { x: -1, y: 0 },
+      ArrowRight: { x: 1, y: 0 },
+      ArrowUp: { x: 0, y: -1 },
+      ArrowDown: { x: 0, y: 1 },
+    };
+    const move = moves[event.key];
+    if (move) {
+      const next = cursor
+        ? clamp({ x: cursor.x + move.x, y: cursor.y + move.y })
+        : { x: 0, y: 0 };
+      flushSync(() => {
+        setCursor(next);
+      });
+      picture.current
+        ?.querySelector('.map-cursor')
+        ?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    } else if (event.key === 'Enter' || event.key === ' ') {
+      const cell = cursor ?? { x: 0, y: 0 };
+      if (!cursor) setCursor(cell);
+      if (!stroke) begin(cell, tool, true);
+      else if (stroke.tool !== 'paint') finish(cell, stroke);
+    } else return;
+    event.preventDefault();
+  };
+  const onKeyDown = (event: KeyboardEvent) => {
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
+    if (event.target instanceof HTMLSelectElement) return;
+    const key = event.key.toLowerCase();
+    const chosen = TOOLS.find((candidate) => candidate.key === key);
+    if (key === '+' || key === '=') zoomBy(1);
+    else if (key === '-') zoomBy(-1);
+    else if (key === 'escape') setStroke(undefined);
+    else if (chosen && !stroke) onViewChange({ ...view, tool: chosen.id });
+  };
+
+  const hovered = cursor && blocks[cursor.y * map.width + cursor.x];
+  // What the next press, or the end of this drag, covers.
+  const covered =
+    cursor &&
+    (stroke && stroke.tool !== 'paint'
+      ? rectangleCells(stroke.start, cursor)
+      : tool === 'paint'
+        ? stampCells(brush, cursor, stroke?.start ?? cursor)
+        : [cursor]);
+  const first = covered?.[0];
+  const last = covered?.at(-1);
+
   return (
-    <>
+    <div className="map-editor" onKeyDown={onKeyDown}>
       <div className="map-toolbar">
         <h2>{map.name}</h2>
+        <div className="map-tools" role="group" aria-label="Tools">
+          {TOOLS.map(({ id, label, key }) => (
+            <button
+              key={id}
+              type="button"
+              aria-pressed={tool === id}
+              title={`${label} (${key.toUpperCase()})`}
+              onClick={() => {
+                onViewChange({ ...view, tool: id });
+              }}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
         <div className="map-zoom" role="group" aria-label="Zoom">
           <button
             type="button"
@@ -236,57 +421,75 @@ export function MapView({ map, artwork: loader, view, onViewChange }: MapViewPro
           Grid
         </label>
         <TimeControl map={map} view={view} onViewChange={onViewChange} />
-        {pointer && (
-          <span className="map-pointer">
-            {block === undefined ? 'No block' : `Block ${hex(block)}`} at {pointer.x},{' '}
-            {pointer.y}
-          </span>
-        )}
+        <span className="map-pointer" aria-live="polite">
+          {cursor &&
+            `${hovered === undefined ? 'No block' : `Block ${formatBlock(hovered)}`} at ${cursor.x}, ${cursor.y}`}
+        </span>
       </div>
       {notices.map((notice) => (
         <p key={notice} className="map-notice">
           {notice}
         </p>
       ))}
-      <div
-        ref={viewport}
-        className="map-viewport"
-        role="group"
-        aria-label="Map view"
-        tabIndex={0}
-        onKeyDown={(event) => {
-          if (event.ctrlKey || event.metaKey || event.altKey) return;
-          if (event.key === '+' || event.key === '=') zoomBy(1);
-          else if (event.key === '-') zoomBy(-1);
-        }}
-      >
+      <div className="map-area">
         <div
-          ref={picture}
-          className="map-image"
-          style={{ width: image.width * zoom, height: image.height * zoom }}
-          onPointerMove={({ clientX, clientY, currentTarget }) => {
-            const box = currentTarget.getBoundingClientRect();
-            const x = Math.floor((clientX - box.left) / gridSize);
-            const y = Math.floor((clientY - box.top) / gridSize);
-            if (x < 0 || y < 0 || x >= map.width || y >= map.height) return;
-            setPointer((last) => (last?.x === x && last.y === y ? last : { x, y }));
-          }}
-          onPointerLeave={() => {
-            setPointer(undefined);
-          }}
+          ref={viewport}
+          className="map-viewport"
+          role="group"
+          aria-label="Map view"
+          tabIndex={0}
+          onKeyDown={onMapKeyDown}
         >
-          <MapCanvas
-            image={image}
-            label={`${map.name}, ${map.width} × ${map.height} blocks`}
-          />
-          {grid && (
-            <div
-              className="map-grid"
-              style={{ backgroundSize: `${gridSize}px ${gridSize}px` }}
+          <div
+            ref={picture}
+            className="map-image"
+            style={{ width: map.width * gridSize, height: map.height * gridSize }}
+            onPointerDown={onPointerDown}
+            onPointerMove={onPointerMove}
+            onPointerUp={(event) => {
+              if (stroke) finish(clamp(cellAt(event)), stroke);
+            }}
+            onPointerCancel={() => {
+              setStroke(undefined);
+            }}
+            onPointerLeave={() => {
+              if (!stroke) setCursor(undefined);
+            }}
+            onContextMenu={(event) => {
+              event.preventDefault();
+            }}
+          >
+            <ArtworkCanvas
+              artwork={artwork}
+              label={`${map.name}, ${map.width} × ${map.height} blocks`}
             />
-          )}
+            {grid && (
+              <div
+                className="map-grid"
+                style={{ backgroundSize: `${gridSize}px ${gridSize}px` }}
+              />
+            )}
+            {first && last && (
+              <div
+                className="map-cursor"
+                style={{
+                  left: first.x * gridSize,
+                  top: first.y * gridSize,
+                  width: (Math.min(last.x, map.width - 1) - first.x + 1) * gridSize,
+                  height: (Math.min(last.y, map.height - 1) - first.y + 1) * gridSize,
+                }}
+              />
+            )}
+          </div>
         </div>
+        <BlockPalette
+          artwork={artwork}
+          brush={brush}
+          onSelect={(block) => {
+            setBrush({ width: 1, height: 1, blocks: [block] });
+          }}
+        />
       </div>
-    </>
+    </div>
   );
 }

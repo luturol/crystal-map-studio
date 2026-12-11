@@ -22,7 +22,7 @@ export interface MapArtwork {
   /** In blocks. */
   readonly width: number;
   readonly height: number;
-  /** Block numbers, row by row. Shorter than the map if its file is. */
+  /** Block numbers, row by row. The whole file, so it may be shorter or longer than the map. */
   readonly blocks: Uint8Array;
   /** Drawn wherever `blocks` has 0. */
   readonly borderBlock: number | undefined;

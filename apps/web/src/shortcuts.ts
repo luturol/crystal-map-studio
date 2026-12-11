@@ -7,33 +7,37 @@ export const SHORTCUTS = {
   explorer: 'b',
   inspector: 'i',
   validation: 'j',
+  undo: 'z',
+  redo: 'shift+z',
 } as const;
 
 export type ShortcutId = keyof typeof SHORTCUTS;
 
 export function shortcutLabel(id: ShortcutId): string {
-  const key = SHORTCUTS[id].toUpperCase();
-  return IS_MAC ? `⌘${key}` : `Ctrl+${key}`;
+  const shift = SHORTCUTS[id].startsWith('shift+');
+  const key = (SHORTCUTS[id].split('+').at(-1) ?? '').toUpperCase();
+  return IS_MAC ? `${shift ? '⇧' : ''}⌘${key}` : `Ctrl+${shift ? 'Shift+' : ''}${key}`;
 }
 
 function isTextField(target: EventTarget | null): boolean {
   return (
     target instanceof HTMLElement &&
-    (target.isContentEditable || target.matches('input, textarea, select'))
+    (target.isContentEditable ||
+      target.matches('input:not([type="checkbox"]), textarea, select'))
   );
 }
 
 export function useShortcuts(onShortcut: (id: ShortcutId) => void): void {
   const handle = useEffectEvent((event: KeyboardEvent) => {
     const modifier = IS_MAC ? event.metaKey : event.ctrlKey;
-    const extra =
-      event.altKey || event.shiftKey || (IS_MAC ? event.ctrlKey : event.metaKey);
-    if (!modifier || extra || event.repeat || isTextField(event.target)) return;
-    const pressed = event.key.toLowerCase();
+    const extra = event.altKey || (IS_MAC ? event.ctrlKey : event.metaKey);
+    if (!modifier || extra || isTextField(event.target)) return;
+    const pressed = (event.shiftKey ? 'shift+' : '') + event.key.toLowerCase();
     const id = (Object.keys(SHORTCUTS) as ShortcutId[]).find(
       (candidate) => SHORTCUTS[candidate] === pressed,
     );
-    if (!id) return;
+    // Holding a key down repeats only undo and redo.
+    if (!id || (event.repeat && id !== 'undo' && id !== 'redo')) return;
     event.preventDefault();
     onShortcut(id);
   });

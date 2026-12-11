@@ -4,7 +4,7 @@ import { join } from 'node:path';
 
 import type { TimeOfDay } from '@crystal-map-studio/core';
 import { createArtworkLoader, loadProject } from '@crystal-map-studio/pokecrystal';
-import { renderMap } from '@crystal-map-studio/renderer';
+import { countIncompleteBlocks, renderMap } from '@crystal-map-studio/renderer';
 import { describe, expect, it } from 'vitest';
 
 import { diskFiles, FIXTURE } from './projectFiles';
@@ -92,7 +92,7 @@ describe('createArtworkLoader', () => {
   });
 
   it('marks what a short block file leaves out', async () => {
-    expect(renderMap(await load('TEST_BEACH')).incompleteBlocks).toBe(1);
+    expect(countIncompleteBlocks(await load('TEST_BEACH'))).toBe(1);
   });
 
   it.each([

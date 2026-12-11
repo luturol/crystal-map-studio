@@ -1,6 +1,6 @@
 # Agent instructions
 
-Current phase: **CMS 1.2 (map rendering engine)**. Update this line when a
+Current phase: **CMS 1.3 (visual map editing)**. Update this line when a
 phase is approved.
 
 ## Scope
