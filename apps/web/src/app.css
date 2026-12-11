@@ -1159,3 +1159,32 @@ button.shell-unsaved {
 .library-use p {
   margin: 0;
 }
+
+.asset-frames,
+.facings,
+.tile-frames {
+  flex: none;
+  padding: var(--space-2) var(--space-3);
+  background: var(--panel);
+  border-top: 1px solid var(--line);
+}
+
+.facings ul {
+  display: flex;
+  gap: var(--space-3);
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.facings li {
+  display: grid;
+  justify-items: center;
+}
+
+.tile-frames p,
+.facings h3,
+.tile-frames h3,
+.asset-frames h3 {
+  margin: var(--space-1) 0;
+}

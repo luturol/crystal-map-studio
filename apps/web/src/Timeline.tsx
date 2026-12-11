@@ -12,10 +12,12 @@ import type { AnimationCommand } from '@crystal-map-studio/core';
 import {
   AsmDocument,
   readAnimation,
+  writeAnimation,
   type ProjectFiles,
 } from '@crystal-map-studio/pokecrystal';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
+import { download } from './platform/download';
 import { Frame, Player, type PlayerProps } from './Animation';
 
 const KINDS = [
@@ -184,6 +186,8 @@ export function Timeline({
   const [kind, setKind] = useState<Kind>('entrance');
   const [selectedIndex, setSelected] = useState<number>();
   const [playing, setPlaying] = useState<number>();
+  const [importProblem, setImportProblem] = useState<string>();
+  const input = useRef<HTMLInputElement>(null);
   const path = paths[kind];
   const original = useAnimation(files, path);
   const commands = edited.get(path)?.current ?? original;
@@ -270,6 +274,7 @@ export function Timeline({
           ))}
         </ol>
         {problem !== undefined && <p className="severity-error">{problem}</p>}
+        {importProblem !== undefined && <p className="severity-error">{importProblem}</p>}
         <div className="timeline-fields cms-form-row">
           {command && selected !== undefined && (
             <>
@@ -327,6 +332,49 @@ export function Timeline({
               </button>
             </>
           )}
+          <button
+            type="button"
+            className="cms-link"
+            onClick={() => {
+              download(
+                `${path.replace(/^.*\/|\.asm$/g, '')}.asm`,
+                new TextEncoder().encode(writeAnimation(commands)),
+                'text/plain',
+              );
+            }}
+          >
+            Export steps
+          </button>
+          <button
+            type="button"
+            className="cms-link"
+            onClick={() => input.current?.click()}
+          >
+            Import steps…
+          </button>
+          <input
+            ref={input}
+            type="file"
+            accept=".asm,text/plain"
+            aria-label="Steps to import"
+            hidden
+            onChange={({ target }) => {
+              const chosen = target.files?.[0];
+              target.value = '';
+              if (!chosen) return;
+              void chosen.arrayBuffer().then((buffer) => {
+                const read = readAnimation(AsmDocument.fromBytes(new Uint8Array(buffer)));
+                if (!read) {
+                  setImportProblem(
+                    'The file was not imported: it is not an animation, with frame, setrepeat, dorepeat and endanim.',
+                  );
+                  return;
+                }
+                setImportProblem(undefined);
+                edit(() => read);
+              });
+            }}
+          />
           <button
             type="button"
             className="cms-link"

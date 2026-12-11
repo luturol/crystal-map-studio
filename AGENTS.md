@@ -1,6 +1,6 @@
 # Agent instructions
 
-Current phase: **CMS 2.9 (sprite library and blank canvas)**. Update this line when a
+Current phase: **CMS 2.10 (frames, sprite sheets and tile animations)**. Update this line when a
 phase is approved.
 
 ## Scope

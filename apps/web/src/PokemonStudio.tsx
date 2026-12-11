@@ -1,21 +1,14 @@
-import { removeFrameFrom } from '@crystal-map-studio/animation';
-import {
-  addFrame,
-  countExtraTiles,
-  countFrames,
-  maxExtraTiles,
-  removeFrame,
-  type IndexedImage,
-} from '@crystal-map-studio/assets';
+import { countFrames, type IndexedImage } from '@crystal-map-studio/assets';
 import type { Cell, Color, Project } from '@crystal-map-studio/core';
 import type { Asset, Look, ProjectFiles } from '@crystal-map-studio/pokecrystal';
 import { useMemo, useState } from 'react';
 
 import { Frame } from './Animation';
+import { FramesPanel } from './FramesPanel';
 import { Thumbnail } from './Assets';
 import { ColorInput } from './ColorInput';
 import { readable } from './format';
-import { editImage, knownImage, recolorImages } from './imageEdits';
+import { knownImage, recolorImages } from './imageEdits';
 import { editAnimation, editPalette, editSpeciesIcon, type Edits } from './mapEdits';
 import type { LookTargets } from './looks';
 import { LooksPanel } from './LooksPanel';
@@ -30,7 +23,6 @@ const SCALE = 2;
 /** Where battles put pictures, in pixels: see `engine/battle/core.asm`. */
 const FRONT = { x: 12 * TILE, y: 0, tiles: 7 };
 const BACK = { x: 2 * TILE, y: 6 * TILE };
-const MIN_FRAMES = 2;
 const WHITE: Color = [255, 255, 255];
 const BLACK: Color = [0, 0, 0];
 
@@ -110,77 +102,6 @@ function frontPlace({ width }: IndexedImage) {
     x: FRONT.x + (tiles < FRONT.tiles ? TILE : 0),
     y: FRONT.y + (FRONT.tiles - tiles) * TILE,
   };
-}
-
-interface FramesProps {
-  readonly image: IndexedImage;
-  readonly colorsAt: ColorsAt;
-  readonly onAdd: (copied: number) => void;
-  /** Absent while it cannot be done. */
-  readonly onRemove: ((frame: number) => void) | undefined;
-}
-
-function Frames({ image, colorsAt, onAdd, onRemove }: FramesProps) {
-  const [chosen, setChosen] = useState(0);
-  const count = countFrames(image);
-  const selected = Math.min(chosen, count - 1);
-  const extra = countExtraTiles(image);
-  const most = maxExtraTiles(image.width);
-  return (
-    <section aria-label="Frames">
-      <h3>Frames</h3>
-      <ul className="frame-list" aria-label="Frames">
-        {Array.from({ length: count }, (_, frame) => (
-          <li key={frame}>
-            <button
-              type="button"
-              aria-pressed={frame === selected}
-              onClick={() => {
-                setChosen(frame);
-              }}
-            >
-              <Frame
-                image={image}
-                frame={frame}
-                colorsAt={colorsAt}
-                isTransparent={false}
-                scale={1}
-              />
-              <span>{frame}</span>
-            </button>
-          </li>
-        ))}
-      </ul>
-      <p className={extra > most ? 'severity-error' : ''} aria-live="polite">
-        Tiles that differ from frame 0: {extra} of {most}.
-        {extra > most &&
-          ' The game has no room for more, so make frames more alike, or remove some.'}
-      </p>
-      <div className="trainer-actions">
-        <button
-          type="button"
-          className="cms-link"
-          onClick={() => {
-            onAdd(selected);
-            setChosen(count);
-          }}
-        >
-          Add a copy of frame {selected}
-        </button>
-        <button
-          type="button"
-          className="cms-link"
-          disabled={!onRemove || selected === 0 || count <= MIN_FRAMES}
-          onClick={() => {
-            onRemove?.(selected);
-            setChosen(selected - 1);
-          }}
-        >
-          Remove frame {selected}
-        </button>
-      </div>
-    </section>
-  );
 }
 
 function IconFields(
@@ -337,28 +258,6 @@ function Details(props: StudioProps & { readonly one: Pokemon; readonly front: A
       stroke,
     );
   };
-  const addCopy = (copied: number) => {
-    if (!original) return;
-    dispatch((before) =>
-      editImage(before, front.path, original, (current) => addFrame(current, copied)),
-    );
-  };
-  const canRemove = original && paths && entrance && idle;
-  const remove = (removed: number) => {
-    if (!canRemove) return;
-    dispatch((before) =>
-      [[paths.entrance, entrance] as const, [paths.idle, idle] as const].reduce(
-        (current, [path, commands]) =>
-          editAnimation(current, path, commands, (list) =>
-            removeFrameFrom(list, removed),
-          ),
-        editImage(before, front.path, original, (current) =>
-          removeFrame(current, removed),
-        ),
-      ),
-    );
-  };
-
   return (
     <>
       <div className="character-details">
@@ -421,12 +320,15 @@ function Details(props: StudioProps & { readonly one: Pokemon; readonly front: A
               </button>
             )}
           </div>
-          {image && (
-            <Frames
+          {image && paths && (
+            <FramesPanel
               image={image}
               colorsAt={colorsAt}
-              onAdd={addCopy}
-              onRemove={canRemove ? remove : undefined}
+              path={front.path}
+              original={original}
+              animations={paths}
+              files={files}
+              dispatch={dispatch}
             />
           )}
           <LooksPanel

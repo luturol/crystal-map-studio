@@ -6,4 +6,6 @@ export {
   moveCommand,
   removeCommand,
   removeFrameFrom,
+  frameMover,
+  renumberFrames,
 } from './editing';

@@ -66,7 +66,7 @@ test('shows a Pokémon as in battle', async ({ page }) => {
 test('adds and removes frames, with the animation', async ({ page }) => {
   await open(page);
   await frames(page).nth(1).click();
-  await page.getByRole('button', { name: 'Add a copy of frame 1' }).click();
+  await page.getByRole('button', { name: 'Duplicate frame 1' }).click();
   await expect(frames(page)).toHaveText(['0', '1', '2']);
   await steps(page).nth(2).click();
   await page.getByRole('spinbutton', { name: 'Frame' }).fill('2');
@@ -92,8 +92,8 @@ test('adds and removes frames, with the animation', async ({ page }) => {
 test('does not save what the game has no room for', async ({ page }) => {
   await open(page);
   await frames(page).nth(1).click();
-  await page.getByRole('button', { name: 'Add a copy of frame 1' }).click();
-  await page.getByRole('button', { name: 'Add a copy of frame' }).click();
+  await page.getByRole('button', { name: 'Duplicate frame 1' }).click();
+  await page.getByRole('button', { name: /^Duplicate frame/ }).click();
   await page.getByRole('button', { name: 'Draw front' }).click();
   // A dot in every tile of two frames, each in a place of its own.
   await page.getByRole('button', { name: 'Pencil' }).click();

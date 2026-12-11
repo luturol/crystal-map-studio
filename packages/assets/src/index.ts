@@ -18,6 +18,8 @@ export {
   addFrame,
   countExtraTiles,
   countFrames,
+  duplicateFrame,
+  moveFrame,
   maxExtraTiles,
   removeFrame,
 } from './frames';

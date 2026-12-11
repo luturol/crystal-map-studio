@@ -154,7 +154,7 @@ test('lists what was edited, and where', async ({ page }) => {
   await page.getByRole('textbox', { name: 'Name in battle' }).fill('LOVER');
   await tab(page, 'Pokémon');
   await page.getByRole('treeitem', { name: 'Cat' }).click();
-  await page.getByRole('button', { name: /^Add a copy of frame/ }).click();
+  await page.getByRole('button', { name: /^Duplicate frame/ }).click();
 
   await page.getByRole('button', { name: 'Edits not saved.' }).click();
   const dialog = page.getByRole('dialog', { name: 'Edits not saved' });

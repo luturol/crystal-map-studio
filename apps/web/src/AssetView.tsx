@@ -11,6 +11,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 
 import { ColorInput, cssColor } from './ColorInput';
 import { BouncePlayer, WalkPlayer } from './Animation';
+import { FacingPreview, TileFrames } from './AssetPreviews';
+import { FramesPanel } from './FramesPanel';
 import { Timeline } from './Timeline';
 import { GRAYS, useGameColors, useImages, type ColorsAt } from './spriteImages';
 import { editImage, recolorImages } from './imageEdits';
@@ -75,8 +77,9 @@ function framesOf(asset: Asset, image: IndexedImage | undefined) {
   // Characters walk with three frames for standing, and then three for steps.
   const isWalking = asset.category === 'characters' && count === 6;
   const isBouncing = asset.category === 'icons' && count === 2;
-  if (!isWalking && !isBouncing && !asset.animationPaths) return undefined;
-  return { isWalking, isBouncing, back: width * (isWalking ? 3 : 1) };
+  const isTurning = asset.category === 'characters' && count === 3;
+  if (!isWalking && !isBouncing && !isTurning && !asset.animationPaths) return undefined;
+  return { isWalking, isBouncing, isTurning, back: width * (isWalking ? 3 : 1) };
 }
 
 const grayAt: ColorsAt = () => GRAYS;
@@ -469,6 +472,29 @@ export function AssetView({
           )}
         </Panel>
       </div>
+      {look && asset.animationPaths && (
+        <div className="asset-frames">
+          <FramesPanel
+            image={look.image}
+            colorsAt={colorsAt}
+            path={path}
+            original={original}
+            animations={asset.animationPaths}
+            files={files}
+            dispatch={dispatch}
+          />
+        </div>
+      )}
+      {look && frames?.isTurning && <FacingPreview {...look} />}
+      {asset.category === 'animations' && (
+        <TileFrames
+          asset={asset}
+          assets={assets}
+          files={files}
+          edits={edits}
+          onOpen={onOpenAsset}
+        />
+      )}
       {look && asset.animationPaths && (
         <Timeline
           {...look}

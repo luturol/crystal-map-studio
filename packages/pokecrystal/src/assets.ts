@@ -19,6 +19,7 @@ export const ASSET_CATEGORIES = [
   'icons',
   'trainers',
   'pokemon',
+  'animations',
   'palettes',
 ] as const;
 export type AssetCategory = (typeof ASSET_CATEGORIES)[number];
@@ -84,6 +85,7 @@ export async function loadAssets(
     trainerPointers,
     trainerConstants,
     special,
+    tileAnimations,
   ] = await Promise.all(
     [
       'gfx/sprites.asm',
@@ -101,6 +103,7 @@ export async function loadAssets(
       'data/trainers/pic_pointers.asm',
       'constants/trainer_constants.asm',
       'engine/tilesets/tileset_palettes.asm',
+      'engine/tilesets/tileset_anims.asm',
     ].map(read),
   );
   if (
@@ -298,6 +301,22 @@ export async function loadAssets(
         users,
       );
     }
+  }
+  // Parts of tilesets that move, such as water, each frame an image of its own.
+  for (const statement of tileAnimations?.statements ?? []) {
+    const built = includedPath(statement);
+    const match = built && /^gfx\/tilesets\/([\w-]+)\/([\w-]+)\.2bpp$/.exec(built);
+    const [, group = '', frame = ''] = match ?? [];
+    if (!match || group === 'roofs') continue;
+    add(
+      {
+        path: pngPath(built),
+        category: 'animations',
+        colors: 'gray',
+        name: `${group} ${frame}`,
+      },
+      [group],
+    );
   }
   return [...assets.values()].toSorted((a, b) => a.name.localeCompare(b.name));
 }

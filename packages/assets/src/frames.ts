@@ -57,3 +57,24 @@ export function removeFrame(image: IndexedImage, frame: number): IndexedImage {
   pixels.set(image.pixels.subarray((frame + 1) * size), frame * size);
   return { ...image, height: image.height - image.width, pixels };
 }
+
+/** Moves a frame to another place. Those between shift by one. */
+export function moveFrame(image: IndexedImage, from: number, to: number): IndexedImage {
+  const size = image.width ** 2;
+  const count = countFrames(image);
+  if (from === to || from < 0 || to < 0 || from >= count || to >= count) return image;
+  const order = Array.from({ length: count }, (_, frame) => frame);
+  const [moved] = order.splice(from, 1);
+  order.splice(to, 0, moved ?? from);
+  const pixels = new Uint8Array(image.pixels.length);
+  order.forEach((frame, place) => {
+    pixels.set(image.pixels.subarray(frame * size, (frame + 1) * size), place * size);
+  });
+  return { ...image, pixels };
+}
+
+/** Adds a copy of a frame right after it. */
+export function duplicateFrame(image: IndexedImage, frame: number): IndexedImage {
+  const last = countFrames(image);
+  return moveFrame(addFrame(image, frame), last, frame + 1);
+}

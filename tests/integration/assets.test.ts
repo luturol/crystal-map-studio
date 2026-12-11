@@ -29,6 +29,8 @@ describe('loadAssets', () => {
       ['palettes', 'roof colors', 'gfx/tilesets/roofs.pal', 'palette'],
       ['palettes', 'room', 'gfx/tilesets/room.pal', 'palette'],
       ['tilesets', 'room', 'gfx/tilesets/room.png', 'gray'],
+      ['animations', 'spring 1', 'gfx/tilesets/spring/1.png', 'gray'],
+      ['animations', 'spring 2', 'gfx/tilesets/spring/2.png', 'gray'],
     ]);
   });
 
@@ -76,7 +78,7 @@ describe('loadAssets', () => {
   it('finds the rest where some files are missing', async () => {
     const assets = await load({ 'gfx/pics.asm': null, 'gfx/icons.asm': null });
     expect(new Set(assets.map(({ category }) => category))).toEqual(
-      new Set(['characters', 'palettes', 'roofs', 'tilesets']),
+      new Set(['animations', 'characters', 'palettes', 'roofs', 'tilesets']),
     );
   });
 });

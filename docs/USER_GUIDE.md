@@ -151,6 +151,17 @@ animations.
   below the frames.
 - The icon is what the party shows, and maps. Drawing on it changes every Pokémon with it.
 
+### Frames
+
+Below a front's picture, in the **Pokémon** tab and in the library, are its frames.
+**Duplicate**, **Move earlier**, **Move later** and **Remove** change them, and the
+animations follow, so that they show the same pictures. Frame 0 is the one that does not
+move.
+
+Under the timeline, **Export steps** saves an animation as a file, and **Import steps…**
+takes one, such as from another project. With **Replace…**, a front can take a sprite
+sheet with any number of frames.
+
 ### Looks
 
 A Pokémon can have several looks, of which the game has one. A look is its pictures, colors
@@ -170,6 +181,14 @@ but leaves its files there.
   **New look for it…** makes one for that character alone, and loads it outdoors if needed.
 - **Edits not saved**, at the bottom, lists what you edited and leads to each.
 - **Help**, **Build and test the game…** says how to make the game after saving.
+
+## Tile animations
+
+**Assets**, **Tile animations** has the parts of tilesets that move, such as water and
+flowers. Each frame is an image, shown with the others of its animation. How fast they
+change is code in `engine/tilesets/tileset_anims.asm`, which the editor leaves as it is.
+
+Characters that turn, in the library, are shown facing each way.
 
 ## Library
 

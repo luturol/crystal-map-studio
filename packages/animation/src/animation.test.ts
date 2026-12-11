@@ -11,6 +11,8 @@ import {
   playAnimation,
   removeCommand,
   removeFrameFrom,
+  frameMover,
+  renumberFrames,
   stepAt,
 } from '.';
 
@@ -114,6 +116,12 @@ describe('editing', () => {
   it('does not move anything out of the list', () => {
     expect(moveCommand(commands, 0, -1)).toBe(commands);
     expect(moveCommand(commands, 4, 5)).toBe(commands);
+  });
+
+  it('follows frames that move', () => {
+    const list = [frame(0, 1), frame(1, 1), frame(2, 1)];
+    expect(text(renumberFrames(list, frameMover(2, 0)))).toBe('f1 f2 f0');
+    expect(text(renumberFrames(list, frameMover(0, 2)))).toBe('f2 f0 f1');
   });
 
   it('follows the removal of a frame', () => {

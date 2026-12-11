@@ -6,6 +6,8 @@ Follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- CMS 2.10: move and duplicate frames, export and import the steps of animations, see
+  characters that turn facing each way, and draw the frames of animated tiles.
 - CMS 2.9: a library of pictures that belong to nothing in the game yet, made blank, from
   a PNG or from a copy, and used as characters, trainers or looks of Pokémon later.
 - CMS 2.8: create tilesets and give maps others, make looks for characters where they

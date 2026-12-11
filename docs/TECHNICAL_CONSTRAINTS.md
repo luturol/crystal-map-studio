@@ -260,6 +260,13 @@ Durations and repeats were confirmed by timing them in an emulator.
 | A species keeps one size of front, in its base data, so a look must have the same                                                                    | `wBasePicSize`, `PokeAnim_GetFrontpicDims`                                            |
 | Files outside the folders that the build lists, such as `library`, are not built                                                                     | `Makefile`, `tools/scan_includes`; built                                              |
 
+## Answered in CMS 2.10
+
+| Fact                                                                                                                     | Source                                                        |
+| ------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------- |
+| Animated parts of tilesets are images of their own, one or more frames, which code copies over tiles at times it decides | `engine/tilesets/tileset_anims.asm`                           |
+| Frame 0 of a front is the picture that does not move, so moving frames changes it                                        | `PokeAnim_PlaceGraphic`, `tools/pokemon_animation_graphics.c` |
+
 ## To research
 
 | Question                                                | Before       |

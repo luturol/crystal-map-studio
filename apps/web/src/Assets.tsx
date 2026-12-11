@@ -19,6 +19,7 @@ export const ASSET_LABELS: Readonly<Record<AssetCategory, string>> = {
   icons: 'Icons',
   trainers: 'Trainers',
   pokemon: 'Pokémon',
+  animations: 'Tile animations',
   palettes: 'Palettes',
 };
 

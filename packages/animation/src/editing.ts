@@ -54,3 +54,22 @@ export const removeFrameFrom = (commands: Commands, frame: number): Commands =>
     if (command.type !== 'frame' || command.frame < frame) return command;
     return { ...command, frame: command.frame === frame ? 0 : command.frame - 1 };
   });
+
+/** Gives each frame shown the number it has after the picture's frames moved. */
+export const renumberFrames = (
+  commands: Commands,
+  numberOf: (frame: number) => number,
+): Commands =>
+  commands.map((command) =>
+    command.type === 'frame' ? { ...command, frame: numberOf(command.frame) } : command,
+  );
+
+/** Where each frame goes when one moves, as `moveFrame` in packages/assets does. */
+export function frameMover(from: number, to: number): (frame: number) => number {
+  return (frame) => {
+    if (frame === from) return to;
+    if (from < to && frame > from && frame <= to) return frame - 1;
+    if (to < from && frame >= to && frame < from) return frame + 1;
+    return frame;
+  };
+}
