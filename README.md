@@ -1,13 +1,13 @@
 # Crystal Map Studio
 
 A browser-based visual editor for ROM hacks built on the
-[pret/pokecrystal](https://github.com/pret/pokecrystal) disassembly. It will let you
-create maps, tilesets, characters, battle sprites and animations by editing the
+[pret/pokecrystal](https://github.com/pret/pokecrystal) disassembly. It edits the
 disassembly's source files, never a compiled ROM.
 
-**Status: CMS 1.8, tileset and metatile studio.** You can open a pokecrystal project, view
-its maps as the game draws them, paint and resize them, see their
-collision, edit their warps, connections, events and tilesets, and create new ones. Edits cannot be saved yet. See the [roadmap](docs/ROADMAP.md).
+**Status: CMS 2.0, the first stable map editor.** Open a pokecrystal project, edit its maps
+and tilesets, save the result to the project, and build it as usual. Start with the
+[user guide](docs/USER_GUIDE.md). Sprite and animation editing come next: see the
+[roadmap](docs/ROADMAP.md).
 
 ## Principles
 
@@ -30,6 +30,7 @@ pnpm dev
 
 ## Documentation
 
+- [User guide](docs/USER_GUIDE.md)
 - [Architecture](docs/ARCHITECTURE.md)
 - [Roadmap](docs/ROADMAP.md)
 - [Development](docs/DEVELOPMENT.md), including browser compatibility

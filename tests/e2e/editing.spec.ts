@@ -39,7 +39,7 @@ test('paints a stroke, then undoes and redoes it as one step', async ({ page }) 
   await choose(page, '$02');
   await drag(page, [1, 0], [1, 2]);
   for (const y of [0, 1, 2]) await expectBlock(page, 1, y, BLOCK_2);
-  await expect(unsaved(page)).toContainText('1 file edited');
+  await expect(unsaved(page)).toBeVisible();
   await expect(page.getByRole('treeitem', { name: 'TestField edited' })).toBeVisible();
 
   await page.keyboard.press('ControlOrMeta+z');

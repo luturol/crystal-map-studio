@@ -64,7 +64,7 @@ test('places tiles in a block, which changes maps', async ({ page }) => {
     await expect.poll(() => editorPixel(page, x, 0)).toEqual(GREEN);
   }
   expect(await editorPixel(page, 24, 0)).toEqual(RED);
-  await expect(page.getByText('1 file edited')).toBeVisible();
+  await expect(page.getByText('Edits not saved')).toBeVisible();
   await expect(page.getByRole('treeitem', { name: 'TilesetGrass edited' })).toBeVisible();
 
   await backToMap(page);
@@ -131,7 +131,7 @@ test('adds a block that maps can use', async ({ page }) => {
   await expect(page.getByRole('combobox', { name: 'Top left' })).toHaveValue(
     'COLL_HOP_DOWN',
   );
-  await expect(page.getByText('2 files edited')).toBeVisible();
+  await expect(page.getByText('Edits not saved')).toBeVisible();
 
   await backToMap(page);
   await page.getByRole('option', { name: 'Block $04' }).click();

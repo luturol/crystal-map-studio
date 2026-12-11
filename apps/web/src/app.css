@@ -607,3 +607,59 @@
 .map-toolbar .cms-link {
   align-self: center;
 }
+
+.save-notice {
+  margin-bottom: var(--space-3);
+}
+
+.save-notice ul {
+  padding-left: var(--space-4);
+  margin: var(--space-1) 0;
+}
+
+.save-files {
+  max-height: 50dvh;
+  margin: var(--space-2) 0;
+  overflow: auto;
+  border: 1px solid var(--line);
+}
+
+.save-files details {
+  padding: var(--space-1) var(--space-2);
+}
+
+.save-files summary {
+  overflow-wrap: anywhere;
+}
+
+.diff {
+  padding: 0;
+  margin: var(--space-1) 0;
+  font-size: var(--text-sm);
+  list-style: none;
+}
+
+.diff li {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.diff code {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  tab-size: 4;
+}
+
+.diff-mark {
+  flex: none;
+  width: 6ch;
+  text-align: right;
+}
+
+.diff-removed {
+  color: var(--error);
+}
+
+.diff-added {
+  color: var(--accent);
+}

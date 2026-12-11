@@ -95,8 +95,7 @@ particular screen.
 A new map must be added to the end of its group in two lists, which must match in order:
 `map_const` (`constants/map_constants.asm`) and `map` (`data/maps/maps.asm`). It also needs
 `map_attributes`, a block file with its label, and a script file with `<Name>_MapScripts`
-and `<Name>_MapEvents`. Blocks and scripts are in fixed ROM sections, so the sections chosen
-must have room. The editor does not check this; it is to be decided in CMS 1.9.
+and `<Name>_MapEvents`. See below for where they go in ROM.
 
 ## Answered in CMS 1.5
 
@@ -152,20 +151,34 @@ does not check that.
 | Tilesets share files: the caves share blocks and collision, and the word rooms share collision, palettes and graphics                                                                           | `gfx/tilesets.asm`, `gfx/tileset_palette_maps.asm` |
 | Collision files have only `tilecoll` entries, and some have more than their tileset has blocks                                                                                                  | `data/tilesets/*_collision.asm`                    |
 
-A longer tileset file needs room in its ROM section. The editor does not check this; it is
-to be decided in CMS 1.9. Registering a new tileset was left out of CMS 1.8 for that reason.
+A longer tileset file needs room in its ROM section, which only the build can check.
+Registering a new tileset was left out of CMS 1.8.
+
+## Answered in CMS 1.9
+
+Checked by building ROMs of copies of both the fork and upstream, with new and resized maps,
+connections, events and tileset edits, and reading some of them back from the ROM.
+
+| Fact                                                                                                   | Source                                     |
+| ------------------------------------------------------------------------------------------------------ | ------------------------------------------ |
+| The linker places ROMX sections that `layout.link` does not list wherever there is room                | Built with RGBDS 1.0.4                     |
+| A map's attributes, blocks, and scripts with events are each found by bank, so each can be in any bank | `map` and `map_attributes` macros          |
+| A map's number is its place in its group, so new maps go last and change no other                      | `map_const`, `constants/map_constants.asm` |
+| Deleting a character whose constant is still used breaks the build                                     | `object_const_def`                         |
+
+Maps and tilesets that grow stay in their own sections, which may run out of room. RGBLINK
+then reports it when building.
 
 ## To research
 
-| Question                                                                      | Before       |
-| ----------------------------------------------------------------------------- | ------------ |
-| Which other popular forks should be supported?                                | CMS 2.0      |
-| How much ROM bank space do new maps and tilesets need, and where can they go? | CMS 1.9      |
-| What must change to register a new tileset?                                   | CMS 1.9      |
-| What OAM and VRAM limits apply to sprites on screen?                          | CMS 2.4      |
-| What must change to register a sprite or trainer class?                       | CMS 2.4, 2.5 |
-| Which front sprite sizes and frame counts are valid?                          | CMS 2.6      |
-| What would an engine extension for visual variants look like?                 | CMS 2.7      |
+| Question                                                      | Before        |
+| ------------------------------------------------------------- | ------------- |
+| Which other popular forks should be supported?                | CMS 2.0       |
+| What must change to register a new tileset?                   | After CMS 2.0 |
+| What OAM and VRAM limits apply to sprites on screen?          | CMS 2.4       |
+| What must change to register a sprite or trainer class?       | CMS 2.4, 2.5  |
+| Which front sprite sizes and frame counts are valid?          | CMS 2.6       |
+| What would an engine extension for visual variants look like? | CMS 2.7       |
 
 ## Risks
 

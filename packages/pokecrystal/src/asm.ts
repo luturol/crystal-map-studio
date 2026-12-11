@@ -11,6 +11,9 @@ export interface AsmStatement {
   /** Instruction, directive or macro name. Empty for trailing labels. */
   readonly name: string;
   readonly args: readonly AsmArgument[];
+  /** Offsets into the text, from the name to the end of the line. */
+  readonly start: number;
+  readonly end: number;
   /** 1-based. */
   readonly line: number;
   /** Inside IF or REPT/FOR, so it may not be assembled exactly once. */
@@ -100,13 +103,23 @@ function parse(text: string): AsmStatement[] {
       labels: block ? [] : labels,
       name,
       args: splitArguments(args, index + argsFrom),
+      start: index + argsFrom - name.length,
+      end: index + raw.length,
       line,
       conditional: depth > 0,
     });
     if (!block) labels = [];
   }
   if (labels.length > 0) {
-    statements.push({ labels, name: '', args: [], line, conditional: depth > 0 });
+    statements.push({
+      labels,
+      name: '',
+      args: [],
+      start: text.length,
+      end: text.length,
+      line,
+      conditional: depth > 0,
+    });
   }
   return statements;
 }

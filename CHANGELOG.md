@@ -4,8 +4,13 @@ Follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## Unreleased
 
+## 2.0.0
+
+The first stable map editor. See the [user guide](docs/USER_GUIDE.md).
+
 ### Added
 
+- CMS 1.9: review edits and save them to the project, or download them as a zip.
 - CMS 1.8: edit the blocks of tilesets, their collision, and the palettes of their tiles.
 - CMS 1.7: place and edit characters, signs and triggers.
 - CMS 1.6: edit warps and map connections. Undo now covers the whole project.

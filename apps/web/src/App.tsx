@@ -23,6 +23,7 @@ import { chooseProjectFolder, type ProjectFolder } from './platform/projectFolde
 import { shortcutLabel, useShortcuts } from './shortcuts';
 import { NewMapDialog } from './NewMapDialog';
 import { ResizeMapDialog } from './ResizeMapDialog';
+import { SaveDialog } from './SaveDialog';
 import { Stage } from './Stage';
 import { usePreferences } from './usePreferences';
 import { allMaps, createMap, removeMap, resizeMaps } from './mapEdits';
@@ -69,9 +70,11 @@ export function App({
     project: source,
     artwork,
     files,
+    folder,
     loading,
     error,
     open,
+    reload,
     close,
     dismissError,
   } = useProject(chooseFolder);
@@ -82,7 +85,7 @@ export function App({
   const { project, documents, newMaps } = edits;
   const unsaved = edits.unsaved.files.size;
   const [leaving, setLeaving] = useState<'open' | 'close'>();
-  const [dialog, setDialog] = useState<'create' | 'resize' | 'remove'>();
+  const [dialog, setDialog] = useState<'create' | 'resize' | 'remove' | 'save'>();
   const closeDialog = () => {
     setDialog(undefined);
   };
@@ -148,7 +151,9 @@ export function App({
   useShortcuts((id) => {
     if (leaving || dialog) return;
     if (id === 'openProject') openProject();
-    else if (id === 'undo' || id === 'redo') step(id);
+    else if (id === 'save') {
+      if (unsaved > 0) setDialog('save');
+    } else if (id === 'undo' || id === 'redo') step(id);
     else togglePanel(id);
   });
 
@@ -178,6 +183,15 @@ export function App({
           label: 'Open project folder…',
           hint: shortcutLabel('openProject'),
           onSelect: openProject,
+        },
+        {
+          kind: 'action',
+          label: 'Save changes…',
+          hint: shortcutLabel('save'),
+          disabled: unsaved === 0,
+          onSelect: () => {
+            setDialog('save');
+          },
         },
         {
           kind: 'action',
@@ -360,12 +374,7 @@ export function App({
                 ? `${project.name}: ${mapCount} maps, ${project.tilesets.length} tilesets`
                 : 'No project open'}
         </span>
-        {unsaved > 0 && (
-          <span className="shell-unsaved">
-            {unsaved === 1 ? '1 file edited' : `${unsaved} files edited`}, not saved.
-            Saving is planned for CMS 1.9.
-          </span>
-        )}
+        {unsaved > 0 && <span className="shell-unsaved">Edits not saved.</span>}
         <span>
           {detectFolderAccess() === 'read-write'
             ? 'Direct folder access: supported by this browser'
@@ -373,6 +382,21 @@ export function App({
         </span>
       </footer>
 
+      {dialog === 'save' && source && files && folder && (
+        <SaveDialog
+          project={source}
+          files={files}
+          folder={folder}
+          edits={edits.edits}
+          onCancel={closeDialog}
+          onSaved={() => {
+            closeDialog();
+            void reload(() => {
+              edits.dispatch({ type: 'reset' });
+            });
+          }}
+        />
+      )}
       {dialog === 'create' && project && (
         <NewMapDialog
           project={project}
@@ -437,7 +461,7 @@ export function App({
       {leaving && (
         <ConfirmDialog
           title="Discard your edits?"
-          message={`${unsaved === 1 ? '1 file has' : `${unsaved} files have`} edits that cannot be saved yet. They will be lost.`}
+          message="They have not been saved, and will be lost."
           confirmLabel="Discard edits"
           cancelLabel="Keep editing"
           onCancel={() => {

@@ -1,8 +1,26 @@
 import type { ProjectFiles } from '@crystal-map-studio/pokecrystal';
 
+export interface NewContent {
+  readonly path: string;
+  readonly bytes: Uint8Array;
+}
+
 export interface ProjectFolder {
   readonly name: string;
   readonly files: ProjectFiles;
+  /**
+   * Writes files, asking for permission first if needed. Absent if this browser cannot.
+   * Must be called soon after the user clicks something.
+   */
+  readonly write?: (
+    contents: readonly NewContent[],
+    onWritten: () => void,
+  ) => Promise<void>;
+}
+
+// Not in TypeScript's DOM library, because only some browsers have it.
+interface WithPermission {
+  requestPermission?: (options: { mode: 'readwrite' }) => Promise<PermissionState>;
 }
 
 // Not in TypeScript's DOM library, because only some browsers have it.
@@ -33,6 +51,31 @@ export function folderFromHandle(root: FileSystemDirectoryHandle): ProjectFolder
 
   return {
     name: root.name,
+    async write(contents, onWritten) {
+      const permission = await (root as WithPermission).requestPermission?.({
+        mode: 'readwrite',
+      });
+      if (permission !== undefined && permission !== 'granted') {
+        throw new Error('The user did not allow changes');
+      }
+      for (const { path, bytes } of contents) {
+        const slash = path.lastIndexOf('/');
+        const parent = await directory(path.slice(0, Math.max(0, slash)));
+        const handle = await parent.getFileHandle(path.slice(slash + 1), {
+          create: true,
+        });
+        // The file is replaced only when closed, so it is never half written.
+        const file = await handle.createWritable();
+        try {
+          await file.write(new Uint8Array(bytes));
+        } catch (error) {
+          await file.abort();
+          throw error;
+        }
+        await file.close();
+        onWritten();
+      }
+    },
     files: {
       async read(path) {
         const slash = path.lastIndexOf('/');

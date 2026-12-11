@@ -1,0 +1,625 @@
+import type {
+  Character,
+  Connection,
+  GameMap,
+  Project,
+  Sign,
+  Trigger,
+  Warp,
+} from '@crystal-map-studio/core';
+
+import { AsmDocument, parseNumber, type AsmStatement } from './asm';
+import { readConstants } from './asmData';
+import { alignLists, AsmEditor, editStatements } from './asmEdit';
+import { ProjectFormatError, type ProjectFiles } from './files';
+import { loadProject } from './loadProject';
+
+export interface ProjectChanges {
+  /** As the files have it. */
+  readonly before: Project;
+  /** As it should be. New maps come last in their groups. */
+  readonly after: Project;
+  readonly newMapIds: ReadonlySet<string>;
+  /** Whole contents of binary files: blocks, and tilesets' metatiles. */
+  readonly binaries: ReadonlyMap<string, Uint8Array>;
+  /** Collision constants, four for each block, by path. */
+  readonly collisions: ReadonlyMap<string, readonly string[]>;
+  /** Palettes by tile number, by path. */
+  readonly paletteMaps: ReadonlyMap<string, readonly number[]>;
+}
+
+export interface FileChange {
+  readonly path: string;
+  /** Absent if the file is new. */
+  readonly before: Uint8Array | undefined;
+  readonly after: Uint8Array;
+}
+
+const PATHS = {
+  attributes: 'data/maps/attributes.asm',
+  blocks: 'data/maps/blocks.asm',
+  mapConstants: 'constants/map_constants.asm',
+  maps: 'data/maps/maps.asm',
+  scripts: 'data/maps/scripts.asm',
+  tilesetConstants: 'constants/tileset_constants.asm',
+} as const;
+
+const scriptPath = ({ name }: GameMap) => `maps/${name}.asm`;
+const allMaps = ({ mapGroups }: Project) => mapGroups.flatMap(({ maps }) => maps);
+const isSame = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+const sameBytes = (a: Uint8Array, b: Uint8Array) =>
+  a.length === b.length && a.every((byte, index) => byte === b[index]);
+
+const coordinates = ({ position }: { position: Warp['position'] }) =>
+  [String(position.x), String(position.y)] as const;
+/** Lines up short coordinates, as most of pokecrystal's source does. */
+const line = (macro: string, [x = '', y = '', ...rest]: readonly string[]) =>
+  `\t${macro} ${[x.padStart(2), y.padStart(2), ...rest].join(', ')}`;
+
+const warpArguments = (warp: Warp) => [
+  ...coordinates(warp),
+  warp.destination,
+  String(warp.destinationWarp),
+];
+const triggerArguments = (trigger: Trigger) => [
+  ...coordinates(trigger),
+  trigger.scene,
+  trigger.script,
+];
+const signArguments = (sign: Sign) => [...coordinates(sign), sign.type, sign.script];
+const characterArguments = (character: Character) => [
+  ...coordinates(character),
+  character.sprite,
+  character.movement,
+  character.radiusX,
+  character.radiusY,
+  character.hourStart,
+  character.hourEnd,
+  character.palette,
+  character.type,
+  character.sightRange,
+  character.script,
+  character.flag,
+];
+
+const TIME_PALETTES = {
+  morning: 'PALETTE_MORN',
+  day: 'PALETTE_DAY',
+  night: 'PALETTE_NITE',
+  dark: 'PALETTE_DARK',
+} as const;
+
+/** Gives each unnamed character of a list a constant that none of the others has. */
+function nameCharacters(
+  map: GameMap,
+  characters: readonly Character[],
+  taken: ReadonlySet<string>,
+): string[] {
+  const used = new Set(taken);
+  let number = 0;
+  return characters.map(({ name }) => {
+    if (name !== undefined) return name;
+    let unused: string;
+    do unused = `${map.name.toUpperCase()}_CHARACTER${++number}`;
+    while (used.has(unused));
+    used.add(unused);
+    return unused;
+  });
+}
+
+/** Every file being edited, read once. */
+class Workspace {
+  readonly #files: ProjectFiles;
+  readonly #editors = new Map<string, Promise<AsmEditor>>();
+
+  constructor(files: ProjectFiles) {
+    this.#files = files;
+  }
+
+  edit(path: string): Promise<AsmEditor> {
+    const known = this.#editors.get(path);
+    if (known) return known;
+    const opening = this.#open(path);
+    this.#editors.set(path, opening);
+    return opening;
+  }
+
+  async #open(path: string): Promise<AsmEditor> {
+    const bytes = await this.#files.read(path);
+    if (!bytes) throw new ProjectFormatError(`${path} is missing.`);
+    return new AsmEditor(AsmDocument.fromBytes(bytes));
+  }
+
+  async results(): Promise<Map<string, Uint8Array>> {
+    const results = new Map<string, Uint8Array>();
+    for (const [path, editor] of this.#editors)
+      results.set(path, (await editor).toBytes());
+    return results;
+  }
+}
+
+/** Edits one of the lists of events at the end of a map's script file. */
+function editList<T>(
+  editor: AsmEditor,
+  start: string,
+  macro: string,
+  before: readonly T[],
+  after: readonly T[],
+  toArguments: (item: T) => readonly string[],
+): void {
+  if (isSame(before, after)) return;
+  const { statements } = editor.document;
+  const anchor = statements.find(({ name }) => name === start);
+  if (!anchor) throw new Error(`No ${start}`);
+  editStatements(editor, {
+    anchor,
+    statements: statements.filter(({ name }) => name === macro),
+    before,
+    after,
+    steps: alignLists(before, after),
+    toArguments,
+    toLine: (item) => line(macro, toArguments(item)),
+  });
+}
+
+function editCharacters(
+  editor: AsmEditor,
+  map: GameMap,
+  before: readonly Character[],
+  after: readonly Character[],
+): void {
+  if (isSame(before, after)) return;
+  editList(
+    editor,
+    'def_object_events',
+    'object_event',
+    before,
+    after,
+    characterArguments,
+  );
+  // Scripts know characters by constants, which must stay in the same order.
+  const { statements } = editor.document;
+  const start = statements.findIndex(({ name }) => name === 'object_const_def');
+  const anchor = statements[start];
+  if (!anchor) return;
+  const rest = statements.slice(start + 1);
+  const end = rest.findIndex(({ name }) => name !== 'const');
+  const constants = rest.slice(0, end < 0 ? undefined : end);
+  // Otherwise they did not match before either.
+  if (constants.length !== before.length) return;
+  const oldNames = constants.map(({ args }) => args[0]?.text ?? '');
+  const newNames = nameCharacters(map, after, new Set(oldNames));
+  editStatements(editor, {
+    anchor,
+    statements: constants,
+    before: oldNames,
+    after: newNames,
+    steps: alignLists(before, after),
+    toArguments: (name) => [name],
+    toLine: (name) => `\tconst ${name}`,
+  });
+}
+
+async function editScript(workspace: Workspace, before: GameMap, after: GameMap) {
+  const warps = !isSame(before.warps, after.warps);
+  const events = !isSame(before.events, after.events);
+  if (!warps && !events) return;
+  const editor = await workspace.edit(scriptPath(after));
+  if (before.warps && after.warps) {
+    editList(
+      editor,
+      'def_warp_events',
+      'warp_event',
+      before.warps,
+      after.warps,
+      warpArguments,
+    );
+  }
+  if (!before.events || !after.events) return;
+  editList(
+    editor,
+    'def_coord_events',
+    'coord_event',
+    before.events.triggers,
+    after.events.triggers,
+    triggerArguments,
+  );
+  editList(
+    editor,
+    'def_bg_events',
+    'bg_event',
+    before.events.signs,
+    after.events.signs,
+    signArguments,
+  );
+  editCharacters(editor, after, before.events.characters, after.events.characters);
+}
+
+function connectionArguments(
+  { direction, mapId, offset }: Connection,
+  maps: ReadonlyMap<string, GameMap>,
+): string[] {
+  const map = maps.get(mapId);
+  if (!map)
+    throw new ProjectFormatError(`A connection leads to ${mapId}, which is not a map.`);
+  return [direction, map.name, mapId, String(offset)];
+}
+
+function editConnections(
+  editor: AsmEditor,
+  before: GameMap,
+  after: GameMap,
+  maps: ReadonlyMap<string, GameMap>,
+): void {
+  if (!before.connections || !after.connections) return;
+  if (isSame(before.connections, after.connections)) return;
+  const { statements } = editor.document;
+  const start = statements.findIndex(
+    ({ name, args }) => name === 'map_attributes' && args[1]?.text === after.id,
+  );
+  const anchor = statements[start];
+  if (!anchor) throw new Error(`No map_attributes for ${after.id}`);
+  const rest = statements.slice(start + 1);
+  const end = rest.findIndex(({ name }) => name !== 'connection');
+  const own = rest.slice(0, end < 0 ? undefined : end);
+  if (own.some(({ args }) => args.length === 6)) {
+    throw new ProjectFormatError(
+      `The connections of ${after.name} in ${PATHS.attributes} use an old form with six arguments. Update them to four before changing them here.`,
+    );
+  }
+  const steps = alignLists(before.connections, after.connections);
+  editStatements(editor, {
+    anchor,
+    statements: own,
+    before: before.connections,
+    after: after.connections,
+    steps,
+    toArguments: (connection) => connectionArguments(connection, maps),
+    toLine: (connection) =>
+      `\tconnection ${connectionArguments(connection, maps).join(', ')}`,
+  });
+}
+
+function findMapConstant(editor: AsmEditor, id: string): AsmStatement {
+  const statement = editor.document.statements.find(
+    ({ name, args }) => name === 'map_const' && args[0]?.text === id,
+  );
+  if (!statement) throw new Error(`No map_const for ${id}`);
+  return statement;
+}
+
+function newScript(map: GameMap): string {
+  const { characters = [], signs = [], triggers = [] } = map.events ?? {};
+  const names = nameCharacters(map, characters, new Set());
+  return [
+    '\tobject_const_def',
+    ...names.map((name) => `\tconst ${name}`),
+    '',
+    `${map.name}_MapScripts:`,
+    '\tdef_scene_scripts',
+    '',
+    '\tdef_callbacks',
+    '',
+    `${map.name}_MapEvents:`,
+    '\tdb 0, 0 ; filler',
+    '',
+    '\tdef_warp_events',
+    ...(map.warps ?? []).map((warp) => line('warp_event', warpArguments(warp))),
+    '',
+    '\tdef_coord_events',
+    ...triggers.map((trigger) => line('coord_event', triggerArguments(trigger))),
+    '',
+    '\tdef_bg_events',
+    ...signs.map((sign) => line('bg_event', signArguments(sign))),
+    '',
+    '\tdef_object_events',
+    ...characters.map((character) => line('object_event', characterArguments(character))),
+    '',
+  ].join('\n');
+}
+
+/** Adds a map to every list that has to know about it. */
+async function addMap(
+  workspace: Workspace,
+  files: ProjectFiles,
+  groupIndex: number,
+  previous: { readonly map: GameMap | undefined; readonly isNew: boolean },
+  map: GameMap,
+  position: number,
+  maps: ReadonlyMap<string, GameMap>,
+  results: Map<string, Uint8Array>,
+): Promise<void> {
+  const [constants, headers, attributes, blocks, scripts] = await Promise.all([
+    workspace.edit(PATHS.mapConstants),
+    workspace.edit(PATHS.maps),
+    workspace.edit(PATHS.attributes),
+    workspace.edit(PATHS.blocks),
+    workspace.edit(PATHS.scripts),
+  ]);
+  const path = scriptPath(map);
+  const label = `${map.name}_Blocks`;
+  const isTaken =
+    (await files.read(path)) !== undefined ||
+    (await files.read(map.blocksPath)) !== undefined ||
+    blocks.document.statements.some(({ labels }) => labels.includes(label));
+  if (isTaken) {
+    throw new ProjectFormatError(
+      `The project already has files for a map called ${map.name}. Remove the new map, and create it with another name.`,
+    );
+  }
+
+  // The map's number is its place in both lists, so both must end with the same map.
+  const groupStarts = constants.document.statements.flatMap(({ name }, index) =>
+    name === 'newgroup' ? [index] : [],
+  );
+  const groupConstants = constants.document.statements
+    .slice(groupStarts[groupIndex], groupStarts[groupIndex + 1])
+    .filter(({ name }) => name === 'map_const');
+  const lastConstant = groupConstants.at(-1);
+  const existing = previous.isNew ? undefined : previous.map;
+  const lastId = lastConstant?.args[0]?.text;
+  const lastMap = [...maps.values()].find(({ id }) => id === lastId);
+  const lastHeader = headers.document.statements.find(
+    ({ name, args }) => name === 'map' && args[0]?.text === lastMap?.name,
+  );
+  if (!lastConstant || !lastHeader || (existing && existing.id !== lastId)) {
+    throw new ProjectFormatError(
+      `${map.name} cannot be added, because its group in ${PATHS.mapConstants} and ${PATHS.maps} is empty or has problems.`,
+    );
+  }
+  const next =
+    headers.document.statements[headers.document.statements.indexOf(lastHeader) + 1];
+  if (next?.name === 'map' && next.labels.length === 0) {
+    throw new ProjectFormatError(
+      `${map.name} cannot be added, because the maps of its group are in a different order in ${PATHS.mapConstants} and ${PATHS.maps}.`,
+    );
+  }
+
+  // Numbers line up with the previous map's, where the name is short enough.
+  const { text } = constants.document;
+  const widthColumn =
+    (lastConstant.args[1]?.end ?? 0) - (text.lastIndexOf('\n', lastConstant.start) + 1);
+  const start = `\tmap_const ${map.id},`;
+  const width = String(map.width);
+  constants.insertAfter(
+    lastConstant,
+    `${start}${width.padStart(Math.max(width.length + 1, widthColumn - start.length))}, ${String(map.height).padStart(2)} ; ${String(position).padStart(2)}`,
+  );
+
+  const palette = map.fixedTime ? TIME_PALETTES[map.fixedTime] : 'PALETTE_AUTO';
+  headers.insertAfter(
+    lastHeader,
+    `\tmap ${[
+      map.name,
+      map.tilesetId,
+      map.environment,
+      map.landmark,
+      map.music,
+      'FALSE',
+      palette,
+      // The last map's, since there is no choosing it yet.
+      lastHeader.args[7]?.text ?? 'FISHGROUP_SHORE',
+    ].join(', ')}`,
+  );
+
+  // Sections of their own, so that the linker can put them wherever there is room.
+  attributes.append([
+    '',
+    '',
+    `SECTION "${map.name} Attributes", ROMX`,
+    '',
+    `\tmap_attributes ${map.name}, ${map.id}, ${map.borderBlock}`,
+    ...(map.connections ?? []).map(
+      (connection) => `\tconnection ${connectionArguments(connection, maps).join(', ')}`,
+    ),
+  ]);
+  blocks.append([
+    '',
+    '',
+    `SECTION "${map.name} Blocks", ROMX`,
+    '',
+    `${label}:`,
+    `\tINCBIN "${map.blocksPath}"`,
+  ]);
+  scripts.append([
+    '',
+    '',
+    `SECTION "${map.name} Scripts", ROMX`,
+    '',
+    `INCLUDE "${path}"`,
+  ]);
+  results.set(path, new TextEncoder().encode(newScript(map)));
+}
+
+function editCollision(editor: AsmEditor, names: readonly string[], path: string): void {
+  const { statements } = editor.document;
+  const short = names.map((name) => name.replace(/^COLL_/, ''));
+  statements.forEach((statement, block) => {
+    for (let step = 0; step < 4; step++) {
+      const name = short[block * 4 + step];
+      if (name !== undefined) editor.replaceArgument(statement, step, name);
+    }
+  });
+  const last = statements.at(-1);
+  if (!last) throw new ProjectFormatError(`${path} is empty.`);
+  for (let block = statements.length; block * 4 < short.length; block++) {
+    const steps = short.slice(block * 4, block * 4 + 4).join(', ');
+    editor.insertAfter(
+      last,
+      `\ttilecoll ${steps} ; ${block.toString(16).padStart(2, '0')}`,
+    );
+  }
+}
+
+/** Where each tile's palette is written, or `undefined` if it is not simply written. */
+function paletteArguments({ statements }: AsmDocument) {
+  type Place = { readonly statement: AsmStatement; readonly index: number };
+  const places: (Place | undefined)[] = [];
+  const loops: { start: number; count: number }[] = [];
+  for (const statement of statements) {
+    const { name, args } = statement;
+    if (name === 'tilepal') {
+      args.slice(1).forEach((_, at) => {
+        places.push(loops.length > 0 ? undefined : { statement, index: at + 1 });
+      });
+    } else if (name === 'db') {
+      for (let i = 0; i < args.length * 2; i++) places.push(undefined);
+    } else if (/^REPT$/i.test(name)) {
+      loops.push({ start: places.length, count: parseNumber(args[0]?.text ?? '') ?? 1 });
+    } else if (/^ENDR$/i.test(name)) {
+      const loop = loops.pop();
+      if (!loop) continue;
+      const body = places.splice(loop.start);
+      for (let i = 0; i < Math.min(loop.count, 256); i++) places.push(...body);
+    }
+  }
+  return places;
+}
+
+async function editPaletteMap(
+  workspace: Workspace,
+  path: string,
+  palettes: readonly number[],
+): Promise<void> {
+  const editor = await workspace.edit(path);
+  const constants = readConstants(
+    (await workspace.edit(PATHS.tilesetConstants)).document,
+    'PAL_BG_',
+  );
+  const names = new Map(Array.from(constants, ([name, number]) => [number, name]));
+  paletteArguments(editor.document).forEach((place, tile) => {
+    const palette = palettes[tile];
+    const name = palette === undefined ? undefined : names.get(palette & 7);
+    if (!place || name === undefined) return;
+    const current = place.statement.args[place.index]?.text;
+    // Others may be written differently, so touch only what changes.
+    if (constants.get(`PAL_BG_${current}`) === (palette ?? 0) % 8) return;
+    editor.replaceArgument(place.statement, place.index, name.replace('PAL_BG_', ''));
+  });
+}
+
+/** What must survive being saved and read again. */
+function essence(project: Project) {
+  return project.mapGroups.map(({ id, maps }) => ({
+    id,
+    maps: maps.map((map) => ({
+      id: map.id,
+      name: map.name,
+      size: [map.width, map.height],
+      header: [map.tilesetId, map.environment, map.landmark, map.music, map.fixedTime],
+      blocks: [map.borderBlock, map.blocksPath],
+      warps: map.warps?.map(warpArguments),
+      connections: map.connections?.map(({ direction, mapId, offset }) => [
+        direction,
+        mapId,
+        offset,
+      ]),
+      characters: map.events?.characters.map(characterArguments),
+      signs: map.events?.signs.map(signArguments),
+      triggers: map.events?.triggers.map(triggerArguments),
+    })),
+  }));
+}
+
+/**
+ * Finds what to write to the project's files. Nothing is written here. The result is read
+ * back first, so that anything that would not be understood again is caught.
+ *
+ * @throws ProjectFormatError if the changes cannot be written. The message is for the user.
+ */
+export async function planExport(
+  files: ProjectFiles,
+  changes: ProjectChanges,
+): Promise<FileChange[]> {
+  const { before, after, newMapIds, binaries, collisions, paletteMaps } = changes;
+  const workspace = new Workspace(files);
+  const results = new Map<string, Uint8Array>(binaries);
+  const maps = new Map(allMaps(after).map((map) => [map.id, map]));
+
+  const added: {
+    map: GameMap;
+    group: number;
+    position: number;
+    previous: GameMap | undefined;
+  }[] = [];
+  const oldMaps = new Map(allMaps(before).map((map) => [map.id, map]));
+  for (const [group, { maps: list }] of after.mapGroups.entries()) {
+    for (const [index, map] of list.entries()) {
+      const old = oldMaps.get(map.id);
+      if (old) {
+        if (old.width !== map.width || old.height !== map.height) {
+          const editor = await workspace.edit(PATHS.mapConstants);
+          const statement = findMapConstant(editor, map.id);
+          if (old.width !== map.width)
+            editor.replaceArgument(statement, 1, String(map.width));
+          if (old.height !== map.height) {
+            editor.replaceArgument(statement, 2, String(map.height));
+          }
+        }
+        await editScript(workspace, old, map);
+        if (!isSame(old.connections, map.connections)) {
+          editConnections(await workspace.edit(PATHS.attributes), old, map, maps);
+        }
+      } else if (newMapIds.has(map.id)) {
+        added.push({ map, group, position: index + 1, previous: list[index - 1] });
+      }
+    }
+  }
+  for (const { map, group, position, previous } of added) {
+    await addMap(
+      workspace,
+      files,
+      group,
+      { map: previous, isNew: previous !== undefined && newMapIds.has(previous.id) },
+      map,
+      position,
+      maps,
+      results,
+    );
+  }
+  for (const [path, names] of collisions) {
+    editCollision(await workspace.edit(path), names, path);
+  }
+  for (const [path, palettes] of paletteMaps) {
+    await editPaletteMap(workspace, path, palettes);
+  }
+  for (const [path, bytes] of await workspace.results()) results.set(path, bytes);
+
+  const planned: FileChange[] = [];
+  for (const [path, bytes] of results) {
+    const current = await files.read(path);
+    if (!current || !sameBytes(current, bytes)) {
+      planned.push({ path, before: current, after: bytes });
+    }
+  }
+  await verify(files, planned, changes);
+  return planned.toSorted((a, b) => a.path.localeCompare(b.path));
+}
+
+async function verify(
+  files: ProjectFiles,
+  planned: readonly FileChange[],
+  { after, collisions }: ProjectChanges,
+): Promise<void> {
+  const contents = new Map(planned.map((change) => [change.path, change.after]));
+  const saved = await loadProject(after.name, {
+    read: (path) => {
+      const content = contents.get(path);
+      return content ? Promise.resolve(content) : files.read(path);
+    },
+  });
+  const isComplete = isSame(essence(saved), essence(after));
+  const collisionIsRight = Array.from(collisions).every(([path, names]) => {
+    const content = contents.get(path);
+    if (!content) return true; // It did not change.
+    const read = AsmDocument.fromBytes(content)
+      .statements.filter(({ name }) => name === 'tilecoll')
+      .flatMap(({ args }) => args.map(({ text }) => `COLL_${text}`));
+    return isSame(read, names);
+  });
+  if (!isComplete || !collisionIsRight) {
+    throw new ProjectFormatError(
+      'The changes would not be read back as they are now, which is a defect in the editor. Nothing was saved. Please report it.',
+    );
+  }
+}

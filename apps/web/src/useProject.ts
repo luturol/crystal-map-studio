@@ -9,17 +9,26 @@ import {
 import { useRef, useState } from 'react';
 
 import type { ProjectFolder } from './platform/projectFolder';
+import { snapshotFiles } from './saving';
 
 interface OpenProject {
   readonly project: Project;
   readonly artwork: ArtworkLoader;
+  /** As they were when the project was opened. */
   readonly files: ProjectFiles;
+  readonly folder: ProjectFolder;
 }
 
 interface ProjectState {
   readonly opened?: OpenProject;
   readonly loading: boolean;
   readonly error?: string;
+}
+
+async function load(folder: ProjectFolder): Promise<OpenProject> {
+  const files = snapshotFiles(folder.files);
+  const project = await loadProject(folder.name, files);
+  return { project, artwork: createArtworkLoader(files, project), files, folder };
 }
 
 function describeError(error: unknown): string {
@@ -41,9 +50,7 @@ export function useProject(choose: () => Promise<ProjectFolder | undefined>) {
       const folder = await choose();
       if (!folder) return false;
       setState(({ opened }) => ({ ...(opened && { opened }), loading: true }));
-      const project = await loadProject(folder.name, folder.files);
-      const artwork = createArtworkLoader(folder.files, project);
-      setState({ opened: { project, artwork, files: folder.files }, loading: false });
+      setState({ opened: await load(folder), loading: false });
       return true;
     } catch (error) {
       setState((current) => ({
@@ -57,6 +64,18 @@ export function useProject(choose: () => Promise<ProjectFolder | undefined>) {
     }
   };
 
+  /** Reads the open project again. `onLoaded` runs just before it is shown. */
+  const reload = async (onLoaded: () => void): Promise<void> => {
+    if (!state.opened) return;
+    try {
+      const opened = await load(state.opened.folder);
+      onLoaded();
+      setState({ opened, loading: false });
+    } catch (error) {
+      setState((current) => ({ ...current, error: describeError(error) }));
+    }
+  };
+
   const close = () => {
     setState({ loading: false });
   };
@@ -66,5 +85,5 @@ export function useProject(choose: () => Promise<ProjectFolder | undefined>) {
   };
 
   const { opened, loading, error } = state;
-  return { ...opened, loading, error, open, close, dismissError };
+  return { ...opened, loading, error, open, reload, close, dismissError };
 }

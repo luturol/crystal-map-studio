@@ -59,7 +59,7 @@ test('moves events by dragging and from the keyboard', async ({ page }) => {
   await page.mouse.up();
   await expect(field(page, 'X')).toHaveValue('5');
   await expect(field(page, 'Y')).toHaveValue('2');
-  await expect(page.getByText('1 file edited')).toBeVisible();
+  await expect(page.getByText('Edits not saved')).toBeVisible();
   await undo(page);
   await expect(field(page, 'X')).toHaveValue('3');
   await expect(page.getByText('not saved')).toBeHidden();

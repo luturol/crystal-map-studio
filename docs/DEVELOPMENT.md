@@ -36,10 +36,11 @@ pnpm exec playwright install chromium
 
 ### Version holds
 
-| Package            | Held at | Because                                                    |
-| ------------------ | ------- | ---------------------------------------------------------- |
-| `typescript`       | 6.0     | typescript-eslint 8.75 supports versions below 6.1         |
-| `@playwright/test` | 1.60    | Matches a browser already installed locally; safe to raise |
+| Package            | Held at      | Because                                                    |
+| ------------------ | ------------ | ---------------------------------------------------------- |
+| `typescript`       | 6.0          | typescript-eslint 8.75 supports versions below 6.1         |
+| `@playwright/test` | 1.60         | Matches a browser already installed locally; safe to raise |
+| CI runner          | Ubuntu 24.04 | Playwright 1.60 does not support Ubuntu 26.04              |
 
 `eslint-plugin-jsx-a11y` is not used because it does not support ESLint 10. axe checks
 accessibility in the end-to-end tests instead.
@@ -83,7 +84,7 @@ A bug fix starts with a failing test.
 | Firefox      | 121     | Import and export      |
 | Safari       | 17.5    | Import and export      |
 
-Opening works today; saving and export are planned for CMS 1.9. Minimums come from the CSS `light-dark()`
+Minimums come from the CSS `light-dark()`
 function and are also the build target in `apps/web/vite.config.ts`.
 
 - Detect features, never browser names.

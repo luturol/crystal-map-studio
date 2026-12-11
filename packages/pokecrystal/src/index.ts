@@ -9,3 +9,4 @@ export { AsmDocument, parseNumber, type AsmArgument, type AsmStatement } from '.
 export { ProjectFormatError, type ProjectFiles } from './files';
 export { constantFromName, mapNameProblem, mapSizeProblem } from './mapRules';
 export { loadProject } from './loadProject';
+export { planExport, type FileChange, type ProjectChanges } from './exportProject';

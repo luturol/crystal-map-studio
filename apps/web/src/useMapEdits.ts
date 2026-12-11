@@ -12,7 +12,7 @@ import { tilesetOverrides } from './tilesetEdits';
 
 const NOTHING_UNSAVED: Unsaved = { files: new Set(), maps: new Set() };
 
-/** Edits, kept in memory. Saving them is planned for CMS 1.9. */
+/** Edits, kept in memory until they are saved. */
 export function useMapEdits(source: Project | undefined) {
   const [history, dispatch] = useReducer(reduceHistory, NEW_HISTORY);
   const { edits, past, future } = history;
@@ -24,6 +24,7 @@ export function useMapEdits(source: Project | undefined) {
   const overrides = useMemo(() => tilesetOverrides(edits.tilesets), [edits.tilesets]);
   return {
     ...edits,
+    edits,
     /** Tileset files with the edits, for drawing. */
     overrides,
     /** As the files have it. */

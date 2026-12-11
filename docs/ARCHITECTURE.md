@@ -118,7 +118,27 @@ Editing operations are plain functions in `packages/core`. They never change the
 keeps earlier `Edits`, which share whatever did not change. It covers the whole project and
 opens the map where the change was made. Changes made in one drag undo together.
 
-Edits are kept in memory until the project is closed. Nothing is written before CMS 1.9.
+Edits are kept in memory until they are saved.
+
+## How edits are saved
+
+1. `planExport`, in `packages/pokecrystal`, compares the project as read with the project as
+   edited, and finds the new contents of each file. `AsmEditor` replaces only the arguments
+   and lines that differ. Nothing is written yet.
+2. It reads the result back with `loadProject`. If that gives anything but the edited
+   project, saving is refused: it would be a defect in the editor.
+3. `SaveDialog` shows every change. Errors that would break the game or its build, and that
+   the edits caused, prevent saving.
+4. Each file is compared with what was read when the project was opened. If something else
+   changed it, the user has to agree to replace it. This is checked again on saving.
+5. Files are written one by one, each replaced only when complete. If one fails, the user is
+   told how many were saved, and can try again.
+6. The project is read again, which clears the undo history.
+
+Browsers that cannot write to folders download a zip of the changed files instead.
+
+A new map is given ROM sections of its own for its attributes, blocks and scripts, which
+the linker places wherever there is room.
 
 ## Non-destructive editing policy
 

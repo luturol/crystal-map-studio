@@ -65,6 +65,8 @@ export interface EventProblem {
   readonly kind: EventKind;
   /** Absent if it concerns all of them. */
   readonly index?: number;
+  /** Errors would break the game or its build. */
+  readonly severity: 'error' | 'warning';
   readonly message: string;
 }
 
@@ -88,11 +90,17 @@ export function findEventProblems(
   for (const map of maps) {
     const { events } = map;
     if (!events) continue;
-    const add = (kind: EventKind, message: string, index?: number) => {
+    const add = (
+      severity: EventProblem['severity'],
+      kind: EventKind,
+      message: string,
+      index?: number,
+    ) => {
       const subject = index === undefined ? '' : `${SINGULAR[kind]} ${index + 1} `;
       problems.push({
         mapId: map.id,
         kind,
+        severity,
         message: `${map.id}: ${subject}${message}`,
         ...(index !== undefined && { index }),
       });
@@ -100,6 +108,7 @@ export function findEventProblems(
     const count = events.characters.length;
     if (count > maxCharacters) {
       add(
+        'error',
         'characters',
         `it has ${count} characters, but the game allows ${maxCharacters} on a map.`,
       );
@@ -111,17 +120,18 @@ export function findEventProblems(
           y >= 0 &&
           x < map.width * STEPS_PER_BLOCK &&
           y < map.height * STEPS_PER_BLOCK;
-        if (!inside) add(kind, 'is outside the map.', index);
-        if (script.trim() === '') add(kind, 'has no script.', index);
+        if (!inside) add('warning', kind, 'is outside the map.', index);
+        if (script.trim() === '') add('error', kind, 'has no script.', index);
       });
     }
     events.triggers.forEach(({ scene }, index) => {
-      if (scene.trim() === '') add('triggers', 'has no scene.', index);
+      if (scene.trim() === '') add('error', 'triggers', 'has no scene.', index);
     });
     const allowed = sprites.get(map.id);
     events.characters.forEach(({ sprite }, index) => {
       if (allowed && !allowed.includes(sprite)) {
         add(
+          'warning',
           'characters',
           `cannot look like ${sprite}, because the outdoor maps of its group do not load it.`,
           index,

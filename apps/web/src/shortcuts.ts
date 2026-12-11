@@ -4,6 +4,7 @@ const IS_MAC = /mac|iphone|ipad/i.test(navigator.userAgent);
 
 export const SHORTCUTS = {
   openProject: 'o',
+  save: 's',
   explorer: 'b',
   inspector: 'i',
   validation: 'j',
@@ -31,8 +32,10 @@ export function useShortcuts(onShortcut: (id: ShortcutId) => void): void {
   const handle = useEffectEvent((event: KeyboardEvent) => {
     const modifier = IS_MAC ? event.metaKey : event.ctrlKey;
     const extra = event.altKey || (IS_MAC ? event.ctrlKey : event.metaKey);
-    if (!modifier || extra || isTextField(event.target)) return;
+    if (!modifier || extra) return;
     const pressed = (event.shiftKey ? 'shift+' : '') + event.key.toLowerCase();
+    // While typing, only saving makes sense, and the browser's own must not happen.
+    if (isTextField(event.target) && pressed !== SHORTCUTS.save) return;
     const id = (Object.keys(SHORTCUTS) as ShortcutId[]).find(
       (candidate) => SHORTCUTS[candidate] === pressed,
     );

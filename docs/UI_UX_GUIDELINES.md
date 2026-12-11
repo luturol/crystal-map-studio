@@ -58,6 +58,7 @@ one name everywhere.
 | Action                          | macOS                       | Windows, Linux         |
 | ------------------------------- | --------------------------- | ---------------------- |
 | Open project folder             | ⌘O                          | Ctrl+O                 |
+| Save changes                    | ⌘S                          | Ctrl+S                 |
 | Toggle project explorer         | ⌘B                          | Ctrl+B                 |
 | Toggle inspector                | ⌘I                          | Ctrl+I                 |
 | Toggle validation               | ⌘J                          | Ctrl+J                 |

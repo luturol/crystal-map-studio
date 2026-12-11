@@ -281,6 +281,8 @@ export interface LinkProblem {
   readonly mapId: string;
   /** Index of the warp it concerns, if any. */
   readonly warp?: number;
+  /** Errors would break the game or its build. */
+  readonly severity: 'error' | 'warning';
   readonly message: string;
 }
 
@@ -289,20 +291,22 @@ export function findLinkProblems(maps: readonly GameMap[]): LinkProblem[] {
   const problems: LinkProblem[] = [];
   for (const map of maps) {
     map.warps?.forEach(({ position, destination, destinationWarp }, warp) => {
-      const add = (message: string) => {
+      const add = (severity: LinkProblem['severity'], message: string) => {
         problems.push({
           mapId: map.id,
           warp,
+          severity,
           message: `${map.id}: warp ${warp + 1} ${message}`,
         });
       };
       const target = byId.get(destination);
-      if (!target) add(`leads to ${destination}, which is not a map.`);
+      if (!target) add('error', `leads to ${destination}, which is not a map.`);
       else if (
         destinationWarp !== PREVIOUS_WARP &&
         (destinationWarp < 1 || (target.warps && destinationWarp > target.warps.length))
       ) {
         add(
+          'error',
           destinationWarp === NO_WARP
             ? `leads to ${destination}, but to none of its warps.`
             : `leads to warp ${destinationWarp} of ${destination}, which does not exist.`,
@@ -315,45 +319,55 @@ export function findLinkProblems(maps: readonly GameMap[]): LinkProblem[] {
         x >= map.width * STEPS_PER_BLOCK ||
         y >= map.height * STEPS_PER_BLOCK
       ) {
-        add('is outside the map.');
+        add('warning', 'is outside the map.');
       }
       const same = map.warps?.findIndex(
         (other) => other.position.x === x && other.position.y === y,
       );
       if (same !== undefined && same < warp) {
-        add(`can never be used, because warp ${same + 1} is in the same place.`);
+        add(
+          'warning',
+          `can never be used, because warp ${same + 1} is in the same place.`,
+        );
       }
     });
 
     for (const { direction, mapId, offset } of map.connections ?? []) {
-      const add = (message: string) => {
-        problems.push({ mapId: map.id, message: `${map.id}: ${message}` });
+      const add = (severity: LinkProblem['severity'], message: string) => {
+        problems.push({ mapId: map.id, severity, message: `${map.id}: ${message}` });
       };
       const target = byId.get(mapId);
       if (!target) {
-        add(`the connection to the ${direction} leads to ${mapId}, which is not a map.`);
+        add(
+          'error',
+          `the connection to the ${direction} leads to ${mapId}, which is not a map.`,
+        );
         continue;
       }
       const across = direction === 'north' || direction === 'south';
       const depth = across ? target.height : target.width;
       if (depth < SURROUNDING_BLOCKS) {
         add(
+          'error',
           `${mapId}, to the ${direction}, is less than ${SURROUNDING_BLOCKS} blocks deep, so the game would show garbage.`,
         );
       }
       const own = across ? map.width : map.height;
       const other = across ? target.width : target.height;
       if (offset >= own || offset + other <= 0) {
-        add(`${mapId}, to the ${direction}, does not touch it.`);
+        add('error', `${mapId}, to the ${direction}, does not touch it.`);
       }
       if (target.connections) {
         const back = target.connections.find(
           (candidate) => candidate.direction === OPPOSITE[direction],
         );
         if (back?.mapId !== map.id) {
-          add(`${mapId}, to the ${direction}, has no connection back.`);
+          add('warning', `${mapId}, to the ${direction}, has no connection back.`);
         } else if (back.offset !== -offset && map.id < mapId) {
-          add(`its connection with ${mapId}, to the ${direction}, does not line up.`);
+          add(
+            'warning',
+            `its connection with ${mapId}, to the ${direction}, does not line up.`,
+          );
         }
       }
     }

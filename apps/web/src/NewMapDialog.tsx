@@ -171,7 +171,7 @@ export function NewMapDialog({
         />
         <p id={id} className="cms-form-message" aria-live="polite">
           {name === ''
-            ? 'Sizes are in blocks. The map stays in memory until saving arrives in CMS 1.9.'
+            ? 'Sizes are in blocks. Nothing is written until you save.'
             : (problem ?? `It will be called ${constantFromName(name)} in the source.`)}
         </p>
         <div className="cms-dialog-actions">

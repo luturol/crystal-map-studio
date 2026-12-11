@@ -2,12 +2,17 @@
 import { readFile, readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 
-import { findEventProblems, findLinkProblems } from '@crystal-map-studio/core';
+import {
+  findEventProblems,
+  findLinkProblems,
+  shiftLinks,
+} from '@crystal-map-studio/core';
 import {
   AsmDocument,
   createArtworkLoader,
   loadProject,
   mapSizeProblem,
+  planExport,
 } from '@crystal-map-studio/pokecrystal';
 import { countIncompleteBlocks, renderMap } from '@crystal-map-studio/renderer';
 import { describe, expect, it } from 'vitest';
@@ -121,6 +126,40 @@ describe.skipIf(!root)('a real pokecrystal checkout', () => {
       }
     }
     expect(problems).toEqual([]);
+  });
+
+  it('can rewrite every map at once, and read it back', { timeout: 60_000 }, async () => {
+    const files = diskFiles(directory);
+    const before = await loadProject('real', files);
+    const maps = before.mapGroups.flatMap((group) => group.maps);
+    const margins = { left: 1, top: 1, right: 0, bottom: 0 };
+    const changes = shiftLinks(
+      maps,
+      maps.map(({ id }) => id),
+      margins,
+    );
+    const after = {
+      ...before,
+      mapGroups: before.mapGroups.map((group) => ({
+        ...group,
+        maps: group.maps.map((map) => ({
+          ...map,
+          width: map.width + 1,
+          height: map.height + 1,
+          ...changes.get(map.id),
+        })),
+      })),
+    };
+    // Reads the result back itself, and refuses it if anything is different.
+    const planned = await planExport(files, {
+      before,
+      after,
+      newMapIds: new Set(),
+      binaries: new Map(),
+      collisions: new Map(),
+      paletteMaps: new Map(),
+    });
+    expect(planned.length).toBeGreaterThan(300);
   });
 
   it('restores every assembly file byte for byte', { timeout: 60_000 }, async () => {

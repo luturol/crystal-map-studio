@@ -28,9 +28,9 @@ export function Validation({ project }: { readonly project: Project | undefined 
           <code>{line === undefined ? path : `${path}:${line}`}</code>
         </li>
       ))}
-      {links.map(({ message }) => (
+      {links.map(({ message, severity }) => (
         <li key={message}>
-          <span className="severity-warning">{SEVERITY_LABELS.warning}</span>
+          <span className={`severity-${severity}`}>{SEVERITY_LABELS[severity]}</span>
           <span>{message}</span>
         </li>
       ))}
