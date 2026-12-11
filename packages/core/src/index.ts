@@ -11,6 +11,7 @@ export {
 export type { AnimationCommand } from './animation';
 export {
   arrangeSprites,
+  findOutdoorPlace,
   findOutdoorProblems,
   FIRST_POKEMON_SPRITE,
   type CharacterKind,

@@ -34,6 +34,9 @@ export interface StageProps {
   readonly asset: Asset | undefined;
   readonly characterId: string | undefined;
   readonly onSelectCharacter: (id: string | undefined) => void;
+  readonly onOpenTileset: (id: string | undefined) => void;
+  readonly onOpenCharacter: (id: string) => void;
+  readonly onOpenTrainer: (id: string) => void;
   readonly pokemonFolder: string | undefined;
   readonly onSelectPokemon: (folder: string | undefined) => void;
   readonly trainerId: string | undefined;
@@ -107,7 +110,7 @@ export function Stage(props: StageProps) {
   const { workspace, project, artwork, edits, map, sourceMap, loading, error } = props;
   const ready = !loading && error === undefined ? artwork : undefined;
   const drawn = ready !== undefined && map !== undefined;
-  const studio = ready && project ? props.tileset : undefined;
+  const studio = ready && project && props.files ? props.tileset : undefined;
   const gallery = ready && project && workspace.id === 'assets' && props.files;
   const characters =
     ready && project && workspace.id === 'characters' ? props.files : undefined;
@@ -150,11 +153,15 @@ export function Stage(props: StageProps) {
           }
           artwork={ready}
           edits={edits}
+          files={props.files}
           onOpenMap={props.onOpenMap}
+          onOpenTileset={props.onOpenTileset}
+          onOpenCharacter={props.onOpenCharacter}
+          onOpenTrainer={props.onOpenTrainer}
           view={view}
           onViewChange={setView}
         />
-      ) : ready && project && studio ? (
+      ) : ready && project && studio && props.files ? (
         <TilesetStudio
           key={studio.id}
           tileset={studio}
@@ -163,7 +170,10 @@ export function Stage(props: StageProps) {
           edits={edits}
           view={view}
           onViewChange={setView}
+          files={props.files}
           onOpenMap={props.onOpenMap}
+          onOpenAsset={props.onOpenAsset}
+          onOpenTileset={props.onOpenTileset}
         />
       ) : ready && project && edits.source && characters ? (
         <CharacterStudio

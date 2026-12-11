@@ -29,3 +29,4 @@ export {
   writeVariants,
   type Look,
 } from './variants';
+export { copyTileset, tilesetNameProblem, type NewTileset } from './newTileset';

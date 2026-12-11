@@ -91,6 +91,7 @@ export async function planSave(
   return planExport(files, {
     before: project,
     after: withEdits(project, edits),
+    newFiles: new Map(edits.newTilesets.flatMap((one) => [...one.files])),
     newMapIds: new Set(edits.newMaps.map(({ map }) => map.id)),
     binaries: new Map([
       ...Array.from(edits.documents)

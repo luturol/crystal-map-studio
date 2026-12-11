@@ -83,10 +83,10 @@ test('creates a map, paints it, resizes it and removes it', async ({ page }) => 
   const create = dialog.getByRole('button', { name: 'Create map' });
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
 
-  await dialog.getByLabel('Name').fill('TestField');
+  await dialog.getByLabel('Name', { exact: true }).fill('TestField');
   await expect(dialog).toContainText('already has TestField');
   await expect(create).toBeDisabled();
-  await dialog.getByLabel('Name').fill('TestLake');
+  await dialog.getByLabel('Name', { exact: true }).fill('TestLake');
   await expect(dialog).toContainText('TEST_LAKE');
   await dialog.getByLabel('Width').fill('3');
   await dialog.getByLabel('Height').fill('2');

@@ -20,9 +20,19 @@ import {
   type Project,
   type Size,
 } from '@crystal-map-studio/core';
-import { isSameVariant, VARIANTS_PATH, type Look } from '@crystal-map-studio/pokecrystal';
+import {
+  isSameVariant,
+  VARIANTS_PATH,
+  type Look,
+  type NewTileset,
+} from '@crystal-map-studio/pokecrystal';
 
-import { changedTilesetFiles, NO_TILESET_EDITS, type TilesetEdits } from './tilesetEdits';
+import {
+  changedTilesetFiles,
+  NO_TILESET_EDITS,
+  type TilesetEdits,
+  dropTilesetEdits,
+} from './tilesetEdits';
 
 export interface NewMap {
   readonly groupId: string;
@@ -35,6 +45,9 @@ export interface Edits {
   /** By block file, because maps that share one are edited together. */
   readonly documents: ReadonlyMap<string, BlockDocument>;
   readonly newMaps: readonly NewMap[];
+  readonly newTilesets: readonly NewTileset[];
+  /** The tilesets of maps that were given another, by map. */
+  readonly mapTilesets: ReadonlyMap<string, string>;
   /** By map id. Only maps whose links were edited. */
   readonly links: ReadonlyMap<string, Links>;
   readonly tilesets: TilesetEdits;
@@ -99,6 +112,8 @@ export interface ImageEdit {
 export const NO_EDITS: Edits = {
   documents: new Map(),
   newMaps: [],
+  newTilesets: [],
+  mapTilesets: new Map(),
   links: new Map(),
   tilesets: NO_TILESET_EDITS,
   images: new Map(),
@@ -145,8 +160,14 @@ export function withEdits(project: Project, edits: Edits): Project {
     const size =
       document && document.size !== document.originalSize ? document.size : undefined;
     const changed = links.get(map.id);
-    if (!size && !changed) return map;
-    return { ...map, ...size, ...changed };
+    const tilesetId = edits.mapTilesets.get(map.id);
+    if (!size && !changed && tilesetId === undefined) return map;
+    return {
+      ...map,
+      ...size,
+      ...changed,
+      ...(tilesetId !== undefined && { tilesetId }),
+    };
   };
   return {
     ...project,
@@ -171,7 +192,10 @@ export function withEdits(project: Project, edits: Edits): Project {
       ...edits.trainerPictures.get(trainer.id),
       name: edits.trainerNames.get(trainer.id) ?? trainer.name,
     })),
-    tilesets: project.tilesets.map((tileset) => {
+    tilesets: [
+      ...project.tilesets,
+      ...edits.newTilesets.map(({ tileset }) => tileset),
+    ].map((tileset) => {
       const metatiles = tilesets.metatiles.get(tileset.metatilesPath)?.current;
       return metatiles
         ? { ...tileset, metatileCount: Math.floor(metatiles.length / 16) }
@@ -448,6 +472,37 @@ export function editOutdoorSprites(
   return { ...edits, outdoorSprites };
 }
 
+/** Removes a tileset that is not in the project's files yet. */
+export function removeTileset(edits: Edits, id: string): Edits {
+  const removed = edits.newTilesets.find(({ tileset }) => tileset.id === id);
+  if (!removed) return edits;
+  const paths = new Set(removed.files.keys());
+  return {
+    ...edits,
+    newTilesets: edits.newTilesets.filter((one) => one !== removed),
+    tilesets: dropTilesetEdits(edits.tilesets, paths),
+    images: new Map([...edits.images].filter(([path]) => !paths.has(path))),
+  };
+}
+
+export function editMapTileset(
+  edits: Edits,
+  project: Project,
+  id: string,
+  tilesetId: string,
+): Edits {
+  const map = allMaps(withEdits(project, edits)).find((one) => one.id === id);
+  if (!map || map.tilesetId === tilesetId) return edits;
+  const mapTilesets = new Map(edits.mapTilesets);
+  const original = [
+    ...allMaps(project),
+    ...edits.newMaps.map((newMap) => newMap.map),
+  ].find((one) => one.id === id);
+  if (original?.tilesetId === tilesetId) mapTilesets.delete(id);
+  else mapTilesets.set(id, tilesetId);
+  return { ...edits, mapTilesets };
+}
+
 export function createMap(edits: Edits, newMap: NewMap): Edits {
   const { width, height, blocksPath } = newMap.map;
   return {
@@ -470,10 +525,13 @@ export function removeMap(edits: Edits, project: Project, map: GameMap): Edits {
   documents.delete(map.blocksPath);
   const links = new Map(next.links);
   links.delete(map.id);
+  const mapTilesets = new Map(next.mapTilesets);
+  mapTilesets.delete(map.id);
   return {
     ...next,
     documents,
     links,
+    mapTilesets,
     newMaps: next.newMaps.filter((newMap) => newMap.map.id !== map.id),
   };
 }
@@ -498,6 +556,16 @@ export function findUnsaved(project: Project, edits: Edits): Unsaved {
     ids.add(map.id);
   }
   for (const path of changedTilesetFiles(edits.tilesets)) files.add(path);
+  for (const one of edits.newTilesets) {
+    for (const path of one.files.keys()) files.add(path);
+    files.add('constants/tileset_constants.asm');
+    files.add('data/tilesets.asm');
+    files.add('gfx/tilesets.asm');
+  }
+  for (const id of edits.mapTilesets.keys()) {
+    files.add('data/maps/maps.asm');
+    ids.add(id);
+  }
   const pictures = usedPictures(edits);
   const unused = new Set(
     edits.newPictures

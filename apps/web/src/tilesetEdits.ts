@@ -1,3 +1,4 @@
+import type { Tileset } from '@crystal-map-studio/core';
 import type { ArtworkOverrides } from '@crystal-map-studio/pokecrystal';
 
 interface FileEdit<T> {
@@ -71,6 +72,41 @@ export const withNewCollision = (
   collision.length > block * 4
     ? collision
     : [...collision, ...collision.slice(copyOf * 4, copyOf * 4 + 4)];
+
+/** Gives a copy of a tileset the edits of the one it is a copy of. */
+export function copyTilesetEdits(
+  edits: TilesetEdits,
+  from: Tileset,
+  to: Tileset,
+): TilesetEdits {
+  const copy = <T>(
+    files: ReadonlyMap<string, FileEdit<T>>,
+    old: string | undefined,
+    path: string | undefined,
+  ): ReadonlyMap<string, FileEdit<T>> => {
+    const file = files.get(old ?? '');
+    return file && path !== undefined ? new Map(files).set(path, file) : files;
+  };
+  return {
+    metatiles: copy(edits.metatiles, from.metatilesPath, to.metatilesPath),
+    collisions: copy(edits.collisions, from.collisionPath, to.collisionPath),
+    paletteMaps: copy(edits.paletteMaps, from.paletteMapPath, to.paletteMapPath),
+  };
+}
+
+/** Forgets the edits of files. */
+export function dropTilesetEdits(
+  edits: TilesetEdits,
+  paths: ReadonlySet<string>,
+): TilesetEdits {
+  const drop = <T>(files: ReadonlyMap<string, T>) =>
+    new Map([...files].filter(([path]) => !paths.has(path)));
+  return {
+    metatiles: drop(edits.metatiles),
+    collisions: drop(edits.collisions),
+    paletteMaps: drop(edits.paletteMaps),
+  };
+}
 
 const isSame = (a: ArrayLike<unknown>, b: ArrayLike<unknown>) =>
   a.length === b.length && Array.from(a).every((value, index) => value === b[index]);

@@ -31,9 +31,9 @@ ROM and see the result in an emulator.
 | CMS 2.4     | Character and overworld sprite studio | Complete          |
 | CMS 2.5     | Trainer battle sprite studio          | Complete          |
 | CMS 2.6     | Pokémon sprite and animation studio   | Complete          |
-| CMS 2.7     | Custom visual variants                | Awaiting approval |
-| CMS 2.8     | Integrated content creation workflow  | Next              |
-| **CMS 3.0** | Complete content creation suite       | Planned           |
+| CMS 2.7     | Custom visual variants                | Complete          |
+| CMS 2.8     | Integrated content creation workflow  | Awaiting approval |
+| **CMS 3.0** | Complete content creation suite       | Next              |
 
 Done when you can also create a custom tileset, map, characters, Pokémon graphics and
 animations, place them, validate, export, build and see them in an emulator.

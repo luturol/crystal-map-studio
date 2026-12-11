@@ -107,7 +107,10 @@ export function readScript(document: AsmDocument, path: string): MapScript {
     const kind = LABEL_KINDS[name] ?? (NOT_SCRIPTS.test(name) ? undefined : 'script');
     for (const label of found) {
       const own = !label.startsWith('.') && !/_Map(Scripts|Events)$/.test(label);
-      if (kind && own) labels.push({ name: label, kind });
+      const trainerClass = kind === 'trainer' ? args[0]?.text : undefined;
+      if (kind && own) {
+        labels.push({ name: label, kind, ...(trainerClass && { trainerClass }) });
+      }
     }
     if (name === 'scene_script' && args[1]) scenes.push(args[1].text);
     if (name === 'scene_const' && args[0]) scenes.push(args[0].text);

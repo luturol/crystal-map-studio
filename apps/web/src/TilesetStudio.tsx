@@ -1,5 +1,9 @@
 import type { Color, MapArtwork, Project, Tileset } from '@crystal-map-studio/core';
-import type { ArtworkLoader, TilesetSource } from '@crystal-map-studio/pokecrystal';
+import type {
+  ArtworkLoader,
+  ProjectFiles,
+  TilesetSource,
+} from '@crystal-map-studio/pokecrystal';
 import { Panel } from '@crystal-map-studio/ui';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 
@@ -14,7 +18,8 @@ import {
   useDrawing,
 } from './drawing';
 import { formatBlock } from './format';
-import { allMaps } from './mapEdits';
+import { allMaps, removeTileset } from './mapEdits';
+import { NewTilesetDialog } from './NewTilesetDialog';
 import type { MapViewOptions } from './mapViewOptions';
 import {
   editTilesetFile,
@@ -143,7 +148,10 @@ export interface TilesetStudioProps {
   readonly edits: MapEdits;
   readonly view: MapViewOptions;
   readonly onViewChange: (view: MapViewOptions) => void;
+  readonly files: ProjectFiles;
   readonly onOpenMap: (id: string) => void;
+  readonly onOpenAsset: (path: string) => void;
+  readonly onOpenTileset: (id: string | undefined) => void;
 }
 
 /** Edits a tileset's blocks: their tiles, their collision, and the tiles' palettes. */
@@ -154,12 +162,16 @@ export function TilesetStudio({
   edits,
   view,
   onViewChange,
+  files,
   onOpenMap,
+  onOpenAsset,
+  onOpenTileset,
 }: TilesetStudioProps) {
   const users = allMaps(project).filter((map) => map.tilesetId === tileset.id);
   const [sampleId, setSampleId] = useState<string>();
   const [selectedBlock, setBlock] = useState(1);
   const [tile, setTile] = useState(0);
+  const [isCopying, setCopying] = useState(false);
   const stroke = useRef<number>(undefined);
 
   // Colors depend on where a tileset is used. If it is nowhere, any map has to do.
@@ -321,7 +333,63 @@ export function TilesetStudio({
             Open {sampleMap.name}
           </button>
         )}
+        <button
+          type="button"
+          className="cms-link"
+          onClick={() => {
+            onOpenAsset(tileset.imagePath);
+          }}
+        >
+          Draw tiles
+        </button>
+        {tileset.basedOn === undefined ? (
+          <button
+            type="button"
+            className="cms-button"
+            onClick={() => {
+              setCopying(true);
+            }}
+          >
+            Copy as new tileset…
+          </button>
+        ) : (
+          <button
+            type="button"
+            className="cms-link"
+            disabled={users.length > 0}
+            title={users.length > 0 ? 'Maps use it' : undefined}
+            onClick={() => {
+              onOpenTileset(undefined);
+              edits.dispatch({
+                type: 'change',
+                place: { kind: 'tileset', id: tileset.id },
+                change: (before) => removeTileset(before, tileset.id),
+              });
+            }}
+          >
+            Remove tileset
+          </button>
+        )}
       </div>
+      {isCopying && (
+        <NewTilesetDialog
+          project={project}
+          base={tileset}
+          files={files}
+          onCancel={() => {
+            setCopying(false);
+          }}
+          onCreate={(id, apply) => {
+            edits.dispatch({
+              type: 'change',
+              place: { kind: 'tileset', id },
+              change: apply,
+            });
+            setCopying(false);
+            onOpenTileset(id);
+          }}
+        />
+      )}
       {artwork.notices.map((notice) => (
         <p key={notice} className="map-notice">
           {notice}

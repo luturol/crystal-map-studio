@@ -105,7 +105,7 @@ test('saves a new map, which is there when the project is opened again', async (
   await openMap(page, 'Meadow', 'TestField');
   await page.getByRole('menuitem', { name: 'Map', exact: true }).click();
   await page.getByRole('menuitem', { name: 'New map…', exact: true }).click();
-  await page.getByLabel('Name').fill('TestLake');
+  await page.getByLabel('Name', { exact: true }).fill('TestLake');
   await page.getByRole('button', { name: 'Create map' }).click();
   await expect(page.getByRole('img', { name: /^TestLake/ })).toBeVisible();
   await page.keyboard.press('ControlOrMeta+s');

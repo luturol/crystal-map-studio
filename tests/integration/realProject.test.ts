@@ -258,6 +258,7 @@ describe.skipIf(!root)('a real pokecrystal checkout', () => {
       before,
       after,
       newMapIds: new Set(),
+      newFiles: new Map(),
       binaries: new Map(),
       collisions: new Map(),
       paletteMaps: new Map(),

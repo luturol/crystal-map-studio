@@ -21,6 +21,7 @@ import { loadProject } from './loadProject';
 import { readColors } from './palettes';
 import { isRedrawn, PictureSpace, pngPath } from './pictureSpace';
 import { SPECIES_ICONS } from './species';
+import { addTileset } from './newTileset';
 import { classNames, classPalettes, picturePointers, TRAINER_PATHS } from './trainers';
 
 export interface ProjectChanges {
@@ -29,6 +30,8 @@ export interface ProjectChanges {
   /** As it should be. New maps come last in their groups. */
   readonly after: Project;
   readonly newMapIds: ReadonlySet<string>;
+  /** What the files of new tilesets begin with, by path. */
+  readonly newFiles: ReadonlyMap<string, Uint8Array>;
   /** Whole contents of binary files: blocks, and tilesets' metatiles. */
   readonly binaries: ReadonlyMap<string, Uint8Array>;
   /** Collision constants, four for each block, by path. */
@@ -846,6 +849,14 @@ const essence = (project: Project) => ({
     ...Object.entries(sprite).toSorted(([a], [b]) => a.localeCompare(b)),
   ]),
   species: project.species,
+  tilesets: project.tilesets.map((tileset) => [
+    tileset.id,
+    tileset.name,
+    tileset.imagePath,
+    tileset.metatilesPath,
+    tileset.collisionPath,
+    tileset.paletteMapPath,
+  ]),
   trainers: project.trainers.map(({ id, name, picture, imagePath }) => [
     id,
     name,
@@ -888,14 +899,24 @@ export async function planExport(
     before,
     after,
     newMapIds,
+    newFiles,
     binaries,
     collisions,
     paletteMaps,
     palettes,
     animations,
   } = changes;
-  const workspace = new Workspace(files);
-  const results = new Map<string, Uint8Array>(binaries);
+  const workspace = new Workspace({
+    read: async (path) => newFiles.get(path) ?? files.read(path),
+  });
+  for (const path of newFiles.keys()) {
+    if (await files.read(path)) {
+      throw new ProjectFormatError(
+        `The project already has ${path}. Remove the new tileset, and create it with another name.`,
+      );
+    }
+  }
+  const results = new Map<string, Uint8Array>([...newFiles, ...binaries]);
   const maps = new Map(allMaps(after).map((map) => [map.id, map]));
 
   const added: {
@@ -918,6 +939,14 @@ export async function planExport(
             editor.replaceArgument(statement, 2, String(map.height));
           }
         }
+        if (old.tilesetId !== map.tilesetId) {
+          const editor = await workspace.edit(PATHS.maps);
+          const header = editor.document.statements.find(
+            ({ name, args }) => name === 'map' && args[0]?.text === map.name,
+          );
+          if (!header) throw new Error(`No header for ${map.id}`);
+          editor.replaceArgument(header, 1, map.tilesetId);
+        }
         await editScript(workspace, old, map);
         if (!isSame(old.connections, map.connections)) {
           editConnections(await workspace.edit(PATHS.attributes), old, map, maps);
@@ -937,6 +966,19 @@ export async function planExport(
       position,
       maps,
       results,
+    );
+  }
+  let addedTilesets = 0;
+  for (const tileset of after.tilesets) {
+    if (before.tilesets.some(({ id }) => id === tileset.id)) continue;
+    const base = before.tilesets.find(({ id }) => id === tileset.basedOn);
+    if (!base) throw new Error(`${tileset.id} is a copy of nothing`);
+    await addTileset(
+      (path) => workspace.edit(path),
+      files,
+      tileset,
+      base,
+      addedTilesets++,
     );
   }
   await editSprites(workspace, files, before, after);

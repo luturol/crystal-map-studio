@@ -56,6 +56,14 @@ In the **Tilesets** tab, choose a block on the left and a tile on the right, the
 the block to place it. Below it, set the collision of each quarter. A tile's palette is the
 same in every block. Changes show at once on all maps that use the tileset.
 
+### Create tilesets
+
+Open a tileset and choose **Copy as new tileset…**, or name one when you create a map. It
+starts as a copy, and changing it leaves the original alone. **Draw tiles** opens its image.
+
+A map's toolbar chooses its tileset, and opens it. Blocks are numbered, so giving a map one
+that is not a copy of its own usually changes what the whole map looks like.
+
 ## Replace images
 
 The **Assets** tab shows the project's images. Choose one to see where it is used, export it
@@ -155,6 +163,13 @@ and animations.
 If the current look is not among those saved, you are asked whether to keep it. Looks are in
 the project's `variants` folder, which building ignores. Deleting one takes it off the list,
 but leaves its files there.
+
+## From one thing to another
+
+- A character on a map leads to what it looks like, and to its class if it is a trainer.
+  **New look for it…** makes one for that character alone, and loads it outdoors if needed.
+- **Edits not saved**, at the bottom, lists what you edited and leads to each.
+- **Help**, **Build and test the game…** says how to make the game after saving.
 
 ## Save and build
 

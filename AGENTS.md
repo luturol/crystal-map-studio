@@ -1,6 +1,6 @@
 # Agent instructions
 
-Current phase: **CMS 2.7 (custom visual variants)**. Update this line when a
+Current phase: **CMS 2.8 (integrated content creation workflow)**. Update this line when a
 phase is approved.
 
 ## Scope

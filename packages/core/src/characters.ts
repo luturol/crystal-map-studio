@@ -80,3 +80,39 @@ export const findOutdoorProblems = ({ mapGroups, sprites }: Project): string[] =
       `${id}: there is no room to load ${[...missing].join(', ')} outdoors. Replace some characters that walk or turn with ones that stay still.`,
     ];
   });
+
+/**
+ * Finds a place for a sprite in a group's list: after its end, or that of one that no map
+ * shows. `undefined` if there is none, or it is there already.
+ */
+export function findOutdoorPlace(
+  { mapGroups, sprites, maxOutdoorSprites }: Project,
+  groupId: string,
+  sprite: string,
+): number | undefined {
+  const group = mapGroups.find(({ id }) => id === groupId);
+  const list = group?.outdoorSprites;
+  if (!group || !list || list.includes(sprite)) return undefined;
+  const shown = new Set(
+    group.maps
+      .filter(({ environment }) => /^(TOWN|ROUTE)$/.test(environment))
+      .flatMap(({ events }) => events?.characters.map((one) => one.sprite) ?? []),
+  );
+  const kindOf = (id: string) => sprites.find((one) => one.id === id)?.kind ?? 'walking';
+  const places = list.flatMap((id, place) => (shown.has(id) ? [] : [place]));
+  if (list.length < maxOutdoorSprites) places.push(list.length);
+  const before = arrangeSprites(list, sprites);
+  const scored = places.flatMap((place) => {
+    const changed = list.toSpliced(place, 1, sprite);
+    const { stepping, missing } = arrangeSprites(changed, sprites);
+    if (missing.size > before.missing.size) return [];
+    // Those that are shown should go on stepping.
+    const lost = [...before.stepping].filter((id) => shown.has(id) && !stepping.has(id));
+    const score =
+      (stepping.has(sprite) ? 4 : 0) -
+      lost.length * 8 +
+      (kindOf(list[place] ?? '') === kindOf(sprite) ? 1 : 0);
+    return [{ place, score }];
+  });
+  return scored.toSorted((a, b) => b.score - a.score)[0]?.place;
+}

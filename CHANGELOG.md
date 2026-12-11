@@ -6,6 +6,8 @@ Follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- CMS 2.8: create tilesets and give maps others, make looks for characters where they
+  stand, review edits before saving, and see how to build the game.
 - CMS 2.7: keep several looks of a Pokémon, and choose which one the game has. Edits made
   just after saving are no longer lost.
 - CMS 2.6: see each Pokémon in one place, add and remove frames, choose icons, and move

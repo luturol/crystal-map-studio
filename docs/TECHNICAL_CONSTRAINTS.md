@@ -244,15 +244,22 @@ Durations and repeats were confirmed by timing them in an emulator.
 | In battle, front pictures are in a box of 7×7 tiles at column 12, at the bottom, and one tile in if smaller. Back pictures are at column 2, row 6    | `PadFrontpic`, `engine/battle/core.asm`; seen in an emulator                |
 | Each species has an icon, shared by many, which maps use too                                                                                         | `data/pokemon/menu_icons.asm`, `LoadOverworldMonIcon`                       |
 
+## Answered in CMS 2.8
+
+| Fact                                                                                                                                                 | Source                                                                                                 |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| A tileset's number is its place in `TILESET_*` and in `Tilesets`, where the first is for none. New ones go last                                      | `constants/tileset_constants.asm`, `data/tilesets.asm`                                                 |
+| Its graphics, blocks and collision can be in any bank, but its palettes have to be in that of `LoadMapPals`, and its animation in that of the others | `tileset` macro; built                                                                                 |
+| A tileset's name decides more: special palettes, roofs, and being a Pokémon Center. A copy is added wherever the original is compared with           | `LoadSpecialMapPalette`, `LoadTilesetGFX`, `engine/overworld/warp_connection.asm`; seen in an emulator |
+
 ## To research
 
-| Question                                                | Before        |
-| ------------------------------------------------------- | ------------- |
-| Which other popular forks should be supported?          | CMS 2.0       |
-| What must change to register a new tileset?             | After CMS 2.0 |
-| What OAM and VRAM limits apply to sprites on screen?    | CMS 2.4       |
-| What must change to register a sprite or trainer class? | CMS 2.4, 2.5  |
-| Which front sprite sizes and frame counts are valid?    | CMS 2.6       |
+| Question                                                | Before       |
+| ------------------------------------------------------- | ------------ |
+| Which other popular forks should be supported?          | CMS 2.0      |
+| What OAM and VRAM limits apply to sprites on screen?    | CMS 2.4      |
+| What must change to register a sprite or trainer class? | CMS 2.4, 2.5 |
+| Which front sprite sizes and frame counts are valid?    | CMS 2.6      |
 
 ## Risks
 

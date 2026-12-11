@@ -24,6 +24,8 @@ import {
 } from '@crystal-map-studio/core';
 import {
   AsmDocument,
+  copyTileset,
+  type NewTileset,
   loadProject,
   planExport,
   readColors,
@@ -63,6 +65,7 @@ async function plan(
     before,
     after: edit(before),
     newMapIds: new Set(),
+    newFiles: new Map(),
     binaries: new Map(),
     collisions: new Map(),
     paletteMaps: new Map(),
@@ -335,6 +338,105 @@ describe('planExport', () => {
       expect(text(changes, 'data/sprites/sprites.asm')).toContain(
         'BallSpriteGFX, 4, STILL_SPRITE, PAL_OW_BLUE',
       );
+    });
+  });
+
+  describe('with a new tileset', () => {
+    const copy = async (base: string, name: string) => {
+      const files = diskFiles(FIXTURE);
+      const { tilesets } = await loadProject('fixture', files);
+      const tileset = tilesets.find(({ id }) => id === base);
+      if (!tileset) throw new Error('No tileset');
+      return copyTileset(files, tileset, name);
+    };
+    const add =
+      (...added: NewTileset[]) =>
+      (project: Project): Project => ({
+        ...project,
+        tilesets: [...project.tilesets, ...added.map(({ tileset }) => tileset)],
+      });
+    const filesOf = (...added: NewTileset[]) => ({
+      newFiles: new Map(added.flatMap(({ files }) => [...files])),
+    });
+
+    it('adds it to every list', async () => {
+      const added = await copy('TILESET_ROOM', 'PineForest');
+      const changes = await plan(add(added), filesOf(added));
+      expect(paths(changes)).toEqual([
+        'constants/tileset_constants.asm',
+        'data/tileset_anims.asm',
+        'data/tilesets.asm',
+        'data/tilesets/pine_forest_collision.asm',
+        'data/tilesets/pine_forest_metatiles.bin',
+        'engine/tilesets/tileset_palettes.asm',
+        'gfx/tileset_palette_maps.asm',
+        'gfx/tilesets.asm',
+        'gfx/tilesets/pine_forest_palette_map.asm',
+        'gfx/tilesets/pine_forest.png',
+      ]);
+      expect(text(changes, 'constants/tileset_constants.asm')).toContain(
+        '\tconst TILESET_ROOM  ; 02\n\tconst TILESET_PINE_FOREST ; 03\n',
+      );
+      expect(text(changes, 'data/tilesets.asm')).toContain(
+        '\ttileset TilesetRoom\n\ttileset TilesetPineForest\n',
+      );
+      expect(text(changes, 'data/tileset_anims.asm')).toContain(
+        'TilesetRoomAnim:\nTilesetPineForestAnim:\n\ttileframe',
+      );
+      // It has the colors of the one it is a copy of.
+      expect(text(changes, 'engine/tilesets/tileset_palettes.asm')).toContain(
+        '\tcp TILESET_ROOM\n\tjr z, .room\n\tcp TILESET_PINE_FOREST\n\tjr z, .room\n',
+      );
+      expect(text(changes, 'data/tilesets/pine_forest_collision.asm')).toBe(
+        source('data/tilesets/room_collision.asm'),
+      );
+    });
+
+    it('adds several in order, and gives one to a map', async () => {
+      const one = await copy('TILESET_ROOM', 'One');
+      const two = await copy('TILESET_GRASS', 'Two');
+      const changes = await plan(
+        (project) =>
+          withMaps(add(one, two)(project), (map) =>
+            map.name === 'TestField' ? { ...map, tilesetId: 'TILESET_TWO' } : map,
+          ),
+        filesOf(one, two),
+      );
+      expect(text(changes, 'constants/tileset_constants.asm')).toContain(
+        '\tconst TILESET_ONE ; 03\n\tconst TILESET_TWO ; 04\n',
+      );
+      expect(text(changes, 'data/tilesets.asm')).toContain(
+        '\ttileset TilesetOne\n\ttileset TilesetTwo\n',
+      );
+      expect(text(changes, 'data/maps/maps.asm')).toBe(
+        source('data/maps/maps.asm').replace(
+          /(map TestField, )TILESET_\w+/,
+          '$1TILESET_TWO',
+        ),
+      );
+    });
+
+    it('can have its collision edited at once', async () => {
+      const added = await copy('TILESET_ROOM', 'PineForest');
+      const path = 'data/tilesets/pine_forest_collision.asm';
+      const before = AsmDocument.fromBytes(added.files.get(path) ?? new Uint8Array())
+        .statements.filter(({ name }) => name === 'tilecoll')
+        .flatMap(({ args }) => args.map((argument) => `COLL_${argument.text}`));
+      const names = before.with(0, 'COLL_WATER');
+      const changes = await plan(add(added), {
+        ...filesOf(added),
+        collisions: new Map([[path, names]]),
+      });
+      expect(text(changes, path)).toContain('tilecoll WATER');
+    });
+
+    it('does not overwrite files', async () => {
+      const added = await copy('TILESET_ROOM', 'PineForest');
+      await expect(
+        plan(add(added), filesOf(added), {
+          'gfx/tilesets/pine_forest.png': new Uint8Array([1]),
+        }),
+      ).rejects.toThrow('already has gfx/tilesets/pine_forest.png');
     });
   });
 

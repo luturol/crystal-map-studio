@@ -379,7 +379,7 @@ export function createArtworkLoader(
     const paletteMapPath = await findPaletteMap(tileset);
     const [images, roofs, paletteMap, metatiles] = await Promise.all([
       tiles(tileset.imagePath, overrides),
-      roofTiles(map.tilesetId, group, overrides),
+      roofTiles(tileset.basedOn ?? map.tilesetId, group, overrides),
       overrides?.paletteMaps.get(paletteMapPath) ?? loadPaletteMap(paletteMapPath),
       overrides?.metatiles.get(metatilesPath) ?? loadMetatiles(metatilesPath),
     ]);
@@ -422,7 +422,11 @@ export function createArtworkLoader(
       );
     }
 
-    const copies = followSpecialPalettes(special, map.tilesetId, map.environment);
+    const copies = followSpecialPalettes(
+      special,
+      findTileset(map.tilesetId).basedOn ?? map.tilesetId,
+      map.environment,
+    );
     if (!copies) {
       notices.push(
         `Colors may differ from the game: LoadSpecialMapPalette in ${PATHS.specialPalettes} could not be followed.`,

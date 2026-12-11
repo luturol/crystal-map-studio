@@ -1,7 +1,12 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
 
-import { arrangeSprites, type CharacterKind, type CharacterSprite } from './characters';
+import {
+  arrangeSprites,
+  findOutdoorPlace,
+  type CharacterKind,
+  type CharacterSprite,
+} from './characters';
 
 const make = (kind: CharacterKind, count: number): CharacterSprite[] =>
   Array.from({ length: count }, (_, number) => ({
@@ -47,5 +52,39 @@ describe('arrangeSprites', () => {
     const { stepping, missing } = arrangeSprites([...list, 'SPRITE_NONE'], []);
     expect([...stepping]).toEqual(['SPRITE_PIKACHU']);
     expect(missing.size).toBe(0);
+  });
+});
+
+describe('findOutdoorPlace', () => {
+  const sprites = [...make('walking', 12), ...make('still', 3)];
+  const find = (list: string[], shown: string[], max = list.length) => {
+    const characters = shown.map((sprite) => ({ sprite }));
+    const maps = [{ environment: 'TOWN', events: { characters } }];
+    const mapGroups = [{ id: 'G', outdoorSprites: list, maps }];
+    const project = { sprites, mapGroups, maxOutdoorSprites: max };
+    return findOutdoorPlace(
+      project as unknown as Parameters<typeof findOutdoorPlace>[0],
+      'G',
+      'walking11',
+    );
+  };
+
+  it('takes the place of one that no map shows, of the same kind if possible', () => {
+    expect(find(['walking0', 'still0', 'walking1'], ['walking0'])).toBe(2);
+    expect(find(['walking0', 'still0'], ['walking0'])).toBe(1);
+  });
+
+  it('uses the end of a list that is not full', () => {
+    expect(find(['walking0'], ['walking0'], 2)).toBe(1);
+  });
+
+  it('finds none if all are shown, or it is there', () => {
+    expect(find(['walking0'], ['walking0'])).toBeUndefined();
+    expect(find(['walking11', 'still0'], [])).toBeUndefined();
+  });
+
+  it('does not leave others without room', () => {
+    const full = Array.from({ length: 19 }, (_, index) => `other${index}`);
+    expect(find([...full, 'still0'], full)).toBeUndefined();
   });
 });

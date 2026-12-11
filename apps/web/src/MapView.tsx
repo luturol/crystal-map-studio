@@ -17,6 +17,8 @@ import {
   STEPS_PER_BLOCK,
   SURROUNDING_BLOCKS,
   surroundedBlocks,
+  findOutdoorPlace,
+  type Project,
   type Brush,
   type Cell,
   type EventKind,
@@ -24,7 +26,7 @@ import {
   type LinkChanges,
   type MapEvents,
 } from '@crystal-map-studio/core';
-import type { ArtworkLoader } from '@crystal-map-studio/pokecrystal';
+import type { ArtworkLoader, ProjectFiles } from '@crystal-map-studio/pokecrystal';
 import { BLOCK_PIXELS, countIncompleteBlocks } from '@crystal-map-studio/renderer';
 import {
   useEffect,
@@ -44,7 +46,19 @@ import { ConnectionsPanel } from './ConnectionsPanel';
 import { EventsPanel } from './EventsPanel';
 import { shownTime, TimeControl, useCollision, useDrawing } from './drawing';
 import { formatBlock } from './format';
-import { allMaps, editLinks, eventLimits, paintBlocks } from './mapEdits';
+import {
+  allMaps,
+  createCharacter,
+  editLinks,
+  editMapTileset,
+  editOutdoorSprites,
+  eventLimits,
+  paintBlocks,
+  withEdits,
+  type Edits,
+  type NewCharacter,
+} from './mapEdits';
+import { NewLookDialog } from './NewLookDialog';
 import {
   MAX_ZOOM,
   MIN_ZOOM,
@@ -102,7 +116,12 @@ export interface MapViewProps {
   readonly sharedWith: number;
   readonly artwork: ArtworkLoader;
   readonly edits: MapEdits;
+  /** With the edits' new files. */
+  readonly files: ProjectFiles | undefined;
   readonly onOpenMap: (id: string) => void;
+  readonly onOpenTileset: (id: string) => void;
+  readonly onOpenCharacter: (id: string) => void;
+  readonly onOpenTrainer: (id: string) => void;
   readonly view: MapViewOptions;
   readonly onViewChange: (view: MapViewOptions) => void;
 }
@@ -116,10 +135,15 @@ export function MapView({
   sharedWith,
   artwork: loader,
   edits,
+  files: projectFiles,
   onOpenMap,
+  onOpenTileset,
+  onOpenCharacter,
+  onOpenTrainer,
   view,
   onViewChange,
 }: MapViewProps) {
+  const [newLookFor, setNewLookFor] = useState<number>();
   const time = shownTime(map, view);
   const { artwork: loaded, error } = useDrawing(
     loader,
@@ -345,6 +369,34 @@ export function MapView({
   const limits = edits.project
     ? eventLimits(edits.project)
     : { maxCharacters: 0, sprites: new Map<string, readonly string[]>() };
+  const groupOf = edits.project?.mapGroups[group - 1];
+  const outdoorPlace = (project: Project | undefined, sprite: string) =>
+    project && groupOf && findOutdoorPlace(project, groupOf.id, sprite);
+  const dispatchMap = (change: (before: Edits) => Edits) => {
+    edits.dispatch({ type: 'change', place: { kind: 'map', id: map.id }, change });
+  };
+  /** Lets towns and routes of the group show a sprite, if there is room. */
+  const loadOutdoors = (before: Edits, sprite: string): Edits => {
+    const { source: files } = edits;
+    const label = groupOf?.outdoorLabel;
+    if (!files || label === undefined) return before;
+    const place = outdoorPlace(withEdits(files, before), sprite);
+    return place === undefined
+      ? before
+      : editOutdoorSprites(before, files, label, place, sprite);
+  };
+  const createLook = (index: number, character: NewCharacter) => {
+    const { source: project } = edits;
+    if (!project) return;
+    const sprite = character.sprite.id;
+    dispatchMap((before) => {
+      const added = editLinks(createCharacter(before, character), project, (all) =>
+        changeEvent(all, map.id, 'characters', index, { sprite }),
+      );
+      return limits.sprites.has(map.id) ? loadOutdoors(added, sprite) : added;
+    });
+    setNewLookFor(undefined);
+  };
   const addEventHere = (kind: EventKind) => {
     const position = middle();
     const defaults: { [K in EventKind]: MapEvents[K][number] } = {
@@ -568,8 +620,27 @@ export function MapView({
   const first = covered?.[0];
   const last = covered?.at(-1);
 
+  const lookIndex = newLookFor;
+  const newLook =
+    lookIndex !== undefined && edits.project && projectFiles ? (
+      <NewLookDialog
+        project={edits.project}
+        files={projectFiles}
+        edits={edits.edits}
+        loader={loader}
+        sprite={map.events?.characters[lookIndex]?.sprite}
+        onCancel={() => {
+          setNewLookFor(undefined);
+        }}
+        onCreate={(character) => {
+          createLook(lookIndex, character);
+        }}
+      />
+    ) : null;
+
   return (
     <div className="map-editor" onKeyDown={onKeyDown}>
+      {newLook}
       <div className="map-toolbar">
         <h2>{map.name}</h2>
         <div className="map-tools" role="group" aria-label="Tools">
@@ -642,6 +713,37 @@ export function MapView({
           Surroundings
         </label>
         <TimeControl map={map} view={view} onViewChange={onViewChange} />
+        <label>
+          Tileset
+          <select
+            className="cms-input"
+            value={map.tilesetId}
+            onChange={({ target }) => {
+              const { source: files } = edits;
+              if (!files) return;
+              edits.dispatch({
+                type: 'change',
+                place: { kind: 'map', id: map.id },
+                change: (before) => editMapTileset(before, files, map.id, target.value),
+              });
+            }}
+          >
+            {(edits.project?.tilesets ?? []).map(({ id, name }) => (
+              <option key={id} value={id}>
+                {name.replace(/^Tileset/, '')}
+              </option>
+            ))}
+          </select>
+        </label>
+        <button
+          type="button"
+          className="cms-link"
+          onClick={() => {
+            onOpenTileset(map.tilesetId);
+          }}
+        >
+          Edit tileset
+        </button>
         <span className="map-pointer" aria-live="polite">
           {cursor &&
             `${hovered === undefined ? 'No block' : `Block ${formatBlock(hovered)}`} at ${cursor.x}, ${cursor.y}${collisionNames && `: ${collisionNames}`}`}
@@ -798,6 +900,13 @@ export function MapView({
             onAdd={addEventHere}
             onChange={(kind, index, change) => {
               changeLinks((all) => changeEvent(all, map.id, kind, index, change));
+            }}
+            onOpenCharacter={onOpenCharacter}
+            onOpenTrainer={onOpenTrainer}
+            onNewLook={projectFiles && setNewLookFor}
+            canLoad={(sprite) => outdoorPlace(edits.project, sprite) !== undefined}
+            onLoad={(sprite) => {
+              dispatchMap((before) => loadOutdoors(before, sprite));
             }}
             onDelete={(kind, index) => {
               changeLinks((all) => deleteEvent(all, map.id, kind, index));

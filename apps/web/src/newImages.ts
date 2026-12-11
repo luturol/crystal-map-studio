@@ -1,4 +1,4 @@
-import type { TrainerClass } from '@crystal-map-studio/core';
+import type { Project, TrainerClass } from '@crystal-map-studio/core';
 import type { Asset, ProjectFiles } from '@crystal-map-studio/pokecrystal';
 
 import type { Edits } from './mapEdits';
@@ -60,6 +60,34 @@ export function withPictures(
         : asset,
     )
     .toSorted((a, b) => a.name.localeCompare(b.name));
+}
+
+/** Images of tilesets, with new ones. */
+export function withTilesets(
+  assets: readonly Asset[],
+  newTilesets: Edits['newTilesets'],
+  project: Project,
+): readonly Asset[] {
+  if (newTilesets.length === 0) return assets;
+  const added = newTilesets.flatMap(({ tileset }): Asset[] => {
+    const base = project.tilesets.find(({ id }) => id === tileset.basedOn);
+    const asset = assets.find(({ path }) => path === base?.imagePath);
+    return asset
+      ? [
+          {
+            ...asset,
+            path: tileset.imagePath,
+            name: tileset.imagePath.replace(/^.*\/|\.png$/g, ''),
+            users: [tileset.id],
+            mapIds: project.mapGroups
+              .flatMap(({ maps }) => maps)
+              .filter(({ tilesetId }) => tilesetId === tileset.id)
+              .map(({ id }) => id),
+          },
+        ]
+      : [];
+  });
+  return [...assets, ...added].toSorted((a, b) => a.name.localeCompare(b.name));
 }
 
 /** A project's files, with the images of new characters and trainers. */

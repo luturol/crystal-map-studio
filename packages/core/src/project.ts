@@ -4,6 +4,8 @@ import type { Links, ScriptedWarp } from './links';
 
 export interface ScriptLabel {
   readonly name: string;
+  /** The class of a trainer, e.g. `YOUNGSTER`. */
+  readonly trainerClass?: string;
   readonly kind: 'script' | 'trainer' | 'item' | 'hidden item' | 'condition';
 }
 
@@ -71,6 +73,8 @@ export interface Tileset {
   readonly collisionPath: string;
   /** Which palette each tile uses. Absent if it could not be found. */
   readonly paletteMapPath: string | undefined;
+  /** For one that is not in the files yet, the one it is a copy of. */
+  readonly basedOn?: string;
 }
 
 export interface Species {

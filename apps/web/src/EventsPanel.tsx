@@ -13,6 +13,8 @@ import {
 } from '@crystal-map-studio/core';
 import type { ArtworkLoader, EventOptions } from '@crystal-map-studio/pokecrystal';
 import { Panel } from '@crystal-map-studio/ui';
+
+import { readable } from './format';
 import { useEffect, useId, useState } from 'react';
 
 const TITLES: Readonly<Record<EventKind, string>> = {
@@ -389,6 +391,13 @@ export interface SelectedEvent {
 }
 
 export interface EventsPanelProps {
+  readonly onOpenCharacter: (sprite: string) => void;
+  readonly onOpenTrainer: (id: string) => void;
+  /** Makes a new look for a character. Absent if it cannot be done. */
+  readonly onNewLook: ((index: number) => void) | undefined;
+  /** Whether there is room to load a sprite outdoors. */
+  readonly canLoad: (sprite: string) => boolean;
+  readonly onLoad: (sprite: string) => void;
   /** Those that are not in the project's files yet. */
   readonly newSprites: readonly string[];
   readonly map: GameMap;
@@ -415,7 +424,24 @@ function Details({
   options,
   onChange,
   onDelete,
-}: Pick<EventsPanelProps, 'map' | 'maps' | 'limits' | 'onChange' | 'onDelete'> &
+  onOpenCharacter,
+  onOpenTrainer,
+  onNewLook,
+  canLoad,
+  onLoad,
+}: Pick<
+  EventsPanelProps,
+  | 'map'
+  | 'maps'
+  | 'limits'
+  | 'onChange'
+  | 'onDelete'
+  | 'onOpenCharacter'
+  | 'onOpenTrainer'
+  | 'onNewLook'
+  | 'canLoad'
+  | 'onLoad'
+> &
   SelectedEvent & { readonly options: EventOptions | undefined }) {
   const events = map.events ?? NO_EVENTS;
   const event = events[kind][index];
@@ -429,6 +455,11 @@ function Details({
     limits,
   ).filter((problem) => problem.kind === kind && problem.index === index);
   const uses = character && describeUses(map, character);
+  const isLoaded =
+    !character || (limits.sprites.get(map.id)?.includes(character.sprite) ?? true);
+  const trainerClass = map.script?.labels.find(
+    ({ name }) => name === character?.script,
+  )?.trainerClass;
   const change = (next: Partial<MapEvents[EventKind][number]>) => {
     onChange(kind, index, next);
   };
@@ -447,13 +478,57 @@ function Details({
         ))}
       </div>
       {character && (
-        <CharacterFields
-          map={map}
-          sprites={limits.sprites.get(map.id)}
-          event={character}
-          options={options}
-          onChange={change}
-        />
+        <>
+          <CharacterFields
+            map={map}
+            sprites={limits.sprites.get(map.id)}
+            event={character}
+            options={options}
+            onChange={change}
+          />
+          {!isLoaded && canLoad(character.sprite) && (
+            <button
+              type="button"
+              className="cms-link"
+              onClick={() => {
+                onLoad(character.sprite);
+              }}
+            >
+              Load it outdoors in this group
+            </button>
+          )}
+          <button
+            type="button"
+            className="cms-link"
+            onClick={() => {
+              onOpenCharacter(character.sprite);
+            }}
+          >
+            Open what it looks like
+          </button>
+          {onNewLook && (
+            <button
+              type="button"
+              className="cms-link"
+              onClick={() => {
+                onNewLook(index);
+              }}
+            >
+              New look for it…
+            </button>
+          )}
+          {trainerClass !== undefined && (
+            <button
+              type="button"
+              className="cms-link"
+              onClick={() => {
+                onOpenTrainer(trainerClass);
+              }}
+            >
+              Open trainer {readable(trainerClass)}
+            </button>
+          )}
+        </>
       )}
       {sign && <SignFields map={map} event={sign} options={options} onChange={change} />}
       {trigger && (
