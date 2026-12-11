@@ -6,7 +6,7 @@ const SIZE = 16;
 
 export interface SpriteProps {
   readonly loader: ArtworkLoader;
-  readonly character: Character;
+  readonly character: Pick<Character, 'sprite' | 'movement' | 'palette'>;
   readonly time: TimeOfDay;
   readonly overrides: ArtworkOverrides;
 }

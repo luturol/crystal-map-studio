@@ -1,4 +1,4 @@
-import type { Direction } from '@crystal-map-studio/core';
+import type { CharacterKind, Direction } from '@crystal-map-studio/core';
 
 import type { AsmDocument } from './asm';
 import { statementsAfter } from './asmData';
@@ -8,9 +8,15 @@ const SIZE = 16;
 /** Fields of each entry in `SpriteMovementData`. The second is the facing. */
 const MOVEMENT_FIELDS = 6;
 
+const KINDS: Readonly<Record<string, CharacterKind>> = {
+  STANDING_SPRITE: 'standing',
+  STILL_SPRITE: 'still',
+};
+
 export interface SpriteEntry {
   readonly graphics: string;
-  readonly isStill: boolean;
+  readonly tiles: string;
+  readonly kind: CharacterKind;
   readonly palette: string;
 }
 
@@ -20,7 +26,8 @@ export function readSpriteEntries(document: AsmDocument): SpriteEntry[] {
     .filter(({ name }) => name === 'overworld_sprite')
     .map(({ args }) => ({
       graphics: args[0]?.text ?? '',
-      isStill: args[2]?.text === 'STILL_SPRITE',
+      tiles: args[1]?.text ?? '',
+      kind: KINDS[args[2]?.text ?? ''] ?? 'walking',
       palette: args[3]?.text ?? '',
     }));
 }
@@ -71,9 +78,9 @@ export function standingFrame(
 export function readOutdoorSprites(
   document: AsmDocument,
   group: number,
-): string[] | undefined {
+): { label: string; sprites: string[] } | undefined {
   const label = readTable(document, 'OutdoorSprites', 'dw')[group - 1];
   if (label === undefined) return undefined;
   const sprites = readTable(document, label, 'db');
-  return sprites.length > 0 ? sprites : undefined;
+  return sprites.length > 0 ? { label, sprites } : undefined;
 }

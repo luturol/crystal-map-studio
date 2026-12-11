@@ -927,3 +927,56 @@
     max-height: none;
   }
 }
+
+.character-look {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+}
+
+.character-look canvas {
+  width: 64px;
+  height: 64px;
+  image-rendering: pixelated;
+}
+
+.gallery-list [aria-pressed='true'] {
+  outline: 2px solid var(--accent);
+}
+
+.gallery > p,
+.gallery > .cms-form {
+  max-width: 70ch;
+  margin: 0 0 var(--space-3);
+}
+
+.character-details {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+  align-content: start;
+  min-height: 0;
+  padding: var(--space-4);
+  overflow: auto;
+  background: var(--panel);
+}
+
+.outdoor-list {
+  background: var(--panel);
+}
+
+.character-preview {
+  width: 200px;
+}
+
+.character-facts {
+  flex: 1;
+  min-width: 260px;
+  max-width: 70ch;
+}
+
+.character-facts > .cms-link {
+  margin-left: var(--space-3);
+}

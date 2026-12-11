@@ -4,6 +4,7 @@ import type {
   MapArtwork,
   Character,
   Project,
+  CharacterSprite,
   SpriteArtwork,
   TileArtwork,
   TilesetCollision,
@@ -28,6 +29,7 @@ import {
 import { ProjectFormatError, type ProjectFiles } from './files';
 import { environmentColors, followSpecialPalettes, readColors, TIMES } from './palettes';
 import { decodeGrayscalePng, splitTiles, type ColorNumbers } from './png';
+import { FIRST_POKEMON_SPRITE } from '@crystal-map-studio/core';
 import { initialFacing, readSpriteEntries, readTable, standingFrame } from './sprites';
 
 const PATHS = {
@@ -77,8 +79,7 @@ export interface EventOptions {
   readonly flags: readonly string[];
 }
 
-/** From `$80` sprites are Pokémon, and from `$e0` they are only known while playing. */
-const FIRST_POKEMON_SPRITE = 0x80;
+/** From here on sprites are only known while playing. */
 const FIRST_SPECIAL_SPRITE = 0xe0;
 
 /** Contents to use in place of a project's files, by path. */
@@ -89,6 +90,8 @@ export interface ArtworkOverrides {
   readonly images: ReadonlyMap<string, Uint8Array>;
   /** Every color of a palette file. */
   readonly palettes: ReadonlyMap<string, readonly Color[]>;
+  /** Characters that are new, or look different, by sprite. */
+  readonly sprites?: ReadonlyMap<string, CharacterSprite>;
 }
 
 /** The palettes that characters can have. */
@@ -261,7 +264,7 @@ export function createArtworkLoader(
       const entry = readSpriteEntries(await asm(PATHS.sprites))[number - 1];
       if (!entry) return undefined;
       const path = findIncludedFiles(await asm(PATHS.spriteFiles)).get(entry.graphics);
-      return { path: png(path), isStill: entry.isStill, palette: entry.palette };
+      return { path: png(path), isStill: entry.kind === 'still', palette: entry.palette };
     }
     // As in GetMonSprite and LoadOverworldMonIcon.
     const species = readTable(await asm(PATHS.monSprites), 'SpriteMons', 'db')[
@@ -288,7 +291,14 @@ export function createArtworkLoader(
     time: TimeOfDay,
     overrides: ArtworkOverrides | undefined,
   ): Promise<SpriteArtwork | undefined> {
-    const found = await findSprite(sprite);
+    const changed = overrides?.sprites?.get(sprite);
+    const found = changed
+      ? {
+          path: changed.imagePath,
+          isStill: changed.kind === 'still',
+          palette: changed.palette,
+        }
+      : await findSprite(sprite);
     if (!found?.path) return undefined;
     const movementNumber = (
       await constants(PATHS.movementConstants, 'SPRITEMOVEDATA_')

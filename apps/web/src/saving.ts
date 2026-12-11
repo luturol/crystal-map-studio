@@ -3,6 +3,7 @@ import { encodePng, findPaletteProblem } from '@crystal-map-studio/assets';
 import {
   findEventProblems,
   findLinkProblems,
+  findOutdoorProblems,
   isModified,
   type Project,
 } from '@crystal-map-studio/core';
@@ -33,6 +34,12 @@ export async function planSave(
       return [path, image ? await encodePng(image) : current] as const;
     }),
   );
+  const newImages = await Promise.all(
+    edits.newCharacters.map(async ({ sprite, image }) => {
+      const known = knownImage(image);
+      return [sprite.imagePath, known ? await encodePng(known) : image] as const;
+    }),
+  );
   const newPaths = new Set(edits.newMaps.map(({ map }) => map.blocksPath));
   const changed = new Set(changedTilesetFiles(edits.tilesets));
   const { metatiles, collisions, paletteMaps } = tilesetOverrides(edits.tilesets);
@@ -45,6 +52,7 @@ export async function planSave(
         .filter(([path, document]) => newPaths.has(path) || isModified(document))
         .map(([path, document]) => [path, document.blocks] as const),
       ...only(metatiles, changed),
+      ...newImages,
       ...images,
     ]),
     collisions: only(collisions, changed),
@@ -63,9 +71,11 @@ export function findBlockers(project: Project, edits: Edits): string[] {
   const edited = withEdits(project, edits);
   const errors = (of: Project) => {
     const maps = allMaps(of);
-    return [...findLinkProblems(maps), ...findEventProblems(maps, eventLimits(of))]
-      .filter(({ severity }) => severity === 'error')
-      .map(({ message }) => message);
+    const problems = [
+      ...findLinkProblems(maps),
+      ...findEventProblems(maps, eventLimits(of)),
+    ].filter(({ severity }) => severity === 'error');
+    return [...problems.map(({ message }) => message), ...findOutdoorProblems(of)];
   };
   const old = new Set(errors(project));
   const maps = new Map(allMaps(edited).map((map) => [map.id, map]));

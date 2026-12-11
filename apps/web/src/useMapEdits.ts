@@ -4,14 +4,28 @@ import { useMemo, useReducer } from 'react';
 
 import {
   findUnsaved,
+  NO_EDITS,
   NEW_HISTORY,
   reduceHistory,
   withEdits,
+  type Edits,
   type Unsaved,
 } from './mapEdits';
 import { tilesetOverrides } from './tilesetEdits';
 
 const NOTHING_UNSAVED: Unsaved = { files: new Set(), maps: new Set() };
+
+/** The characters that look different from how the files have them. */
+function changedSprites(
+  source: Project | undefined,
+  edits: Pick<Edits, 'newCharacters' | 'characterPalettes'>,
+) {
+  if (!source) return [];
+  const added = new Set(edits.newCharacters.map(({ sprite }) => sprite.id));
+  return withEdits(source, { ...NO_EDITS, ...edits }).sprites.filter(
+    ({ id }) => added.has(id) || edits.characterPalettes.has(id),
+  );
+}
 
 /** Edits, kept in memory until they are saved. */
 export function useMapEdits(source: Project | undefined) {
@@ -33,14 +47,22 @@ export function useMapEdits(source: Project | undefined) {
     }),
     [edits.tilesets, edits.palettes],
   );
+  const { images, newCharacters, characterPalettes } = edits;
   const overrides = useMemo(
     (): ArtworkOverrides => ({
       ...colorOverrides,
-      images: new Map(
-        Array.from(edits.images, ([path, { current }]) => [path, current] as const),
+      sprites: new Map(
+        changedSprites(source, { newCharacters, characterPalettes }).map((one) => [
+          one.id,
+          one,
+        ]),
       ),
+      images: new Map([
+        ...newCharacters.map(({ sprite, image }) => [sprite.imagePath, image] as const),
+        ...Array.from(images, ([path, { current }]) => [path, current] as const),
+      ]),
     }),
-    [colorOverrides, edits.images],
+    [colorOverrides, source, images, newCharacters, characterPalettes],
   );
   return {
     ...edits,

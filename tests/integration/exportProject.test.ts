@@ -248,6 +248,90 @@ describe('planExport', () => {
     );
   });
 
+  describe('with characters', () => {
+    const NEW = {
+      id: 'SPRITE_PINE_KEEPER',
+      number: 3,
+      graphics: 'PineKeeperSpriteGFX',
+      imagePath: 'gfx/sprites/pine_keeper.png',
+      tiles: '12',
+      kind: 'walking',
+      palette: 'PAL_OW_BLUE',
+    } as const;
+    const add = (project: Project): Project => ({
+      ...project,
+      sprites: [...project.sprites, NEW],
+      mapGroups: project.mapGroups.map((group, index) =>
+        index === 0
+          ? { ...group, outdoorSprites: ['SPRITE_PINE_KEEPER', 'SPRITE_BALL', NEW.id] }
+          : group,
+      ),
+    });
+
+    it('adds one to every list', async () => {
+      const changes = await plan(add, {
+        binaries: new Map([[NEW.imagePath, new Uint8Array([1])]]),
+      });
+      expect(paths(changes)).toEqual([
+        'constants/sprite_constants.asm',
+        'data/maps/outdoor_sprites.asm',
+        'data/sprites/sprites.asm',
+        'gfx/sprites.asm',
+        NEW.imagePath,
+      ]);
+      expect(text(changes, 'constants/sprite_constants.asm')).toBe(
+        source('constants/sprite_constants.asm').replace(
+          '\tconst SPRITE_BALL ; 02\n',
+          '\tconst SPRITE_BALL ; 02\n\tconst SPRITE_PINE_KEEPER ; 03\n',
+        ),
+      );
+      expect(text(changes, 'data/sprites/sprites.asm')).toBe(
+        `${source('data/sprites/sprites.asm')}\toverworld_sprite PineKeeperSpriteGFX, 12, WALKING_SPRITE, PAL_OW_BLUE\n`,
+      );
+      expect(text(changes, 'gfx/sprites.asm')).toBe(
+        `${source('gfx/sprites.asm')}\n\nSECTION "PineKeeperSpriteGFX", ROMX\n\nPineKeeperSpriteGFX:: INCBIN "gfx/sprites/pine_keeper.2bpp"\n`,
+      );
+      expect(text(changes, 'data/maps/outdoor_sprites.asm')).toBe(
+        source('data/maps/outdoor_sprites.asm').replace(
+          '\tdb SPRITE_GIRL\n\tdb SPRITE_BALL\n',
+          '\tdb SPRITE_PINE_KEEPER\n\tdb SPRITE_BALL\n\tdb SPRITE_PINE_KEEPER\n',
+        ),
+      );
+    });
+
+    it('does not overwrite an image', async () => {
+      await expect(
+        plan(add, {}, { [NEW.imagePath]: new Uint8Array([1]) }),
+      ).rejects.toThrow('already has files or names for SPRITE_PINE_KEEPER');
+    });
+
+    it('does not add one to lists that do not match', async () => {
+      await expect(
+        plan(
+          add,
+          {},
+          {
+            'data/sprites/sprites.asm':
+              'OverworldSprites:\n\toverworld_sprite GirlSpriteGFX, 12, WALKING_SPRITE, PAL_OW_RED\n',
+          },
+        ),
+      ).rejects.toThrow('do not match');
+    });
+
+    it('changes a palette', async () => {
+      const changes = await plan((project) => ({
+        ...project,
+        sprites: project.sprites.map((sprite) =>
+          sprite.id === 'SPRITE_BALL' ? { ...sprite, palette: 'PAL_OW_BLUE' } : sprite,
+        ),
+      }));
+      expect(paths(changes)).toEqual(['data/sprites/sprites.asm']);
+      expect(text(changes, 'data/sprites/sprites.asm')).toContain(
+        'BallSpriteGFX, 4, STILL_SPRITE, PAL_OW_BLUE',
+      );
+    });
+  });
+
   it('changes an animation', async () => {
     const path = 'gfx/pokemon/cat/anim.asm';
     const changes = await plan((project) => project, {

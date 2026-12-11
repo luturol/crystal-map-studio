@@ -1,6 +1,8 @@
+import { FIRST_POKEMON_SPRITE } from '@crystal-map-studio/core';
 import type {
   AnimationCommand,
   Character,
+  CharacterSprite,
   Color,
   Connection,
   GameMap,
@@ -11,7 +13,7 @@ import type {
 } from '@crystal-map-studio/core';
 
 import { AsmDocument, parseNumber, type AsmStatement } from './asm';
-import { readConstants } from './asmData';
+import { readConstants, statementsAfter } from './asmData';
 import { editAnimation, readAnimation } from './animations';
 import { alignLists, AsmEditor, editStatements } from './asmEdit';
 import { ProjectFormatError, type ProjectFiles } from './files';
@@ -48,7 +50,11 @@ const PATHS = {
   blocks: 'data/maps/blocks.asm',
   mapConstants: 'constants/map_constants.asm',
   maps: 'data/maps/maps.asm',
+  outdoorSprites: 'data/maps/outdoor_sprites.asm',
   scripts: 'data/maps/scripts.asm',
+  spriteConstants: 'constants/sprite_constants.asm',
+  spriteFiles: 'gfx/sprites.asm',
+  sprites: 'data/sprites/sprites.asm',
   tilesetConstants: 'constants/tileset_constants.asm',
 } as const;
 
@@ -439,6 +445,110 @@ async function addMap(
   results.set(path, new TextEncoder().encode(newScript(map)));
 }
 
+const SPRITE_TYPES = {
+  walking: 'WALKING_SPRITE',
+  standing: 'STANDING_SPRITE',
+  still: 'STILL_SPRITE',
+} as const;
+
+/** Adds a character's look to every list that has to know about it. */
+async function addSprite(
+  workspace: Workspace,
+  files: ProjectFiles,
+  { id, graphics, imagePath, tiles, kind, palette }: CharacterSprite,
+  number: number,
+): Promise<void> {
+  const [constants, entries, graphicsFile] = await Promise.all([
+    workspace.edit(PATHS.spriteConstants),
+    workspace.edit(PATHS.sprites),
+    workspace.edit(PATHS.spriteFiles),
+  ]);
+  const numbers = readConstants(constants.document, 'SPRITE_');
+  const isTaken =
+    imagePath === undefined ||
+    (await files.read(imagePath)) !== undefined ||
+    numbers.has(id) ||
+    graphicsFile.document.statements.some(({ labels }) => labels.includes(graphics));
+  if (isTaken) {
+    throw new ProjectFormatError(
+      `The project already has files or names for ${id}. Remove the new character, and create it with another name.`,
+    );
+  }
+  const own = [...numbers].filter(([, value]) => value < FIRST_POKEMON_SPRITE);
+  const [lastName] = own.at(-1) ?? [];
+  const last = constants.document.statements.find(
+    ({ name, args }) => name === 'const' && args[0]?.text === lastName,
+  );
+  const list = statementsAfter(entries.document, 'OverworldSprites').filter(
+    ({ name }) => name === 'overworld_sprite',
+  );
+  const lastEntry = list.at(-1);
+  // A sprite's number is its place in both lists. The first constant is for no sprite.
+  if (!last || !lastEntry || own.length !== list.length + 1) {
+    throw new ProjectFormatError(
+      `${id} cannot be added, because the sprites in ${PATHS.spriteConstants} and ${PATHS.sprites} do not match.`,
+    );
+  }
+  if (number >= FIRST_POKEMON_SPRITE) {
+    throw new ProjectFormatError(
+      `${id} cannot be added, because the game has no more room.`,
+    );
+  }
+  constants.insertAfter(last, `\tconst ${id} ; ${number.toString(16).padStart(2, '0')}`);
+  entries.insertAfter(
+    lastEntry,
+    `\toverworld_sprite ${graphics}, ${tiles}, ${SPRITE_TYPES[kind]}, ${palette}`,
+  );
+  // A section of its own, since the others' banks are full.
+  graphicsFile.append([
+    '',
+    '',
+    `SECTION "${graphics}", ROMX`,
+    '',
+    `${graphics}:: INCBIN "${imagePath.replace(/\.png$/, '.2bpp')}"`,
+  ]);
+}
+
+async function editSprites(
+  workspace: Workspace,
+  files: ProjectFiles,
+  before: Project,
+  after: Project,
+): Promise<void> {
+  const old = new Map(before.sprites.map((sprite) => [sprite.id, sprite]));
+  for (const sprite of after.sprites) {
+    const known = old.get(sprite.id);
+    if (!known) {
+      await addSprite(workspace, files, sprite, sprite.number);
+    } else if (known.palette !== sprite.palette) {
+      const editor = await workspace.edit(PATHS.sprites);
+      const entry = statementsAfter(editor.document, 'OverworldSprites').filter(
+        ({ name }) => name === 'overworld_sprite',
+      )[sprite.number - 1];
+      if (!entry) throw new Error(`No entry for ${sprite.id}`);
+      editor.replaceArgument(entry, 3, sprite.palette);
+    }
+  }
+
+  const done = new Set<string>();
+  for (const [index, { outdoorSprites, outdoorLabel }] of after.mapGroups.entries()) {
+    const list = before.mapGroups[index]?.outdoorSprites;
+    if (!outdoorSprites || !list || outdoorLabel === undefined) continue;
+    if (isSame(list, outdoorSprites) || done.has(outdoorLabel)) continue;
+    done.add(outdoorLabel);
+    const editor = await workspace.edit(PATHS.outdoorSprites);
+    const statements = statementsAfter(editor.document, outdoorLabel).filter(
+      ({ name }) => name === 'db',
+    );
+    const last = statements.at(-1);
+    outdoorSprites.forEach((sprite, place) => {
+      const statement = statements[place];
+      if (statement) editor.replaceArgument(statement, 0, sprite);
+      else if (last) editor.insertAfter(last, `\tdb ${sprite}`);
+    });
+  }
+}
+
 function editCollision(editor: AsmEditor, names: readonly string[], path: string): void {
   const { statements } = editor.document;
   const short = names.map((name) => name.replace(/^COLL_/, ''));
@@ -527,9 +637,14 @@ function editColors(editor: AsmEditor, colors: readonly Color[]): void {
 }
 
 /** What must survive being saved and read again. */
-function essence(project: Project) {
-  return project.mapGroups.map(({ id, maps }) => ({
+const essence = (project: Project) => ({
+  sprites: project.sprites.map(({ number, ...sprite }) => [
+    number,
+    ...Object.entries(sprite).toSorted(([a], [b]) => a.localeCompare(b)),
+  ]),
+  groups: project.mapGroups.map(({ id, outdoorSprites, maps }) => ({
     id,
+    outdoorSprites,
     maps: maps.map((map) => ({
       id: map.id,
       name: map.name,
@@ -546,8 +661,8 @@ function essence(project: Project) {
       signs: map.events?.signs.map(signArguments),
       triggers: map.events?.triggers.map(triggerArguments),
     })),
-  }));
-}
+  })),
+});
 
 /**
  * Finds what to write to the project's files. Nothing is written here. The result is read
@@ -614,6 +729,7 @@ export async function planExport(
       results,
     );
   }
+  await editSprites(workspace, files, before, after);
   for (const [path, names] of collisions) {
     editCollision(await workspace.edit(path), names, path);
   }

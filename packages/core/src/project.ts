@@ -1,3 +1,4 @@
+import type { CharacterSprite } from './characters';
 import type { Links, ScriptedWarp } from './links';
 
 export interface ScriptLabel {
@@ -53,6 +54,8 @@ export interface MapGroup {
   readonly id: string;
   /** The only sprites its outdoor maps can show, if known. */
   readonly outdoorSprites?: readonly string[];
+  /** What that list is called. */
+  readonly outdoorLabel?: string;
   readonly maps: readonly GameMap[];
 }
 
@@ -73,6 +76,10 @@ export interface Project {
   readonly blockBufferSize: number;
   readonly maxCharacters: number;
   readonly mapGroups: readonly MapGroup[];
+  /** What characters can look like, apart from Pokémon. */
+  readonly sprites: readonly CharacterSprite[];
+  /** How many sprites the game reads from each group's list. */
+  readonly maxOutdoorSprites: number;
   readonly tilesets: readonly Tileset[];
   readonly diagnostics: readonly Diagnostic[];
 }

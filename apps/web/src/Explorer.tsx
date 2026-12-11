@@ -4,26 +4,26 @@ import { Tree, type TreeNode } from '@crystal-map-studio/ui';
 import { useState } from 'react';
 
 import { ASSET_LABELS } from './Assets';
-import type { Unsaved } from './mapEdits';
+import { readable } from './format';
+import { type Edits, type Unsaved } from './mapEdits';
 import type { WorkspaceId } from './workspaces';
 
-const TREE_LABELS = { maps: 'Maps', tilesets: 'Tilesets', assets: 'Images' } as const;
-
-/** `LAKE_OF_RAGE` becomes `Lake Of Rage`. */
-const readable = (constant: string) =>
-  constant
-    .split('_')
-    .map((word) => word.charAt(0) + word.slice(1).toLowerCase())
-    .join(' ');
+const TREE_LABELS = {
+  maps: 'Maps',
+  tilesets: 'Tilesets',
+  assets: 'Images',
+  characters: 'Characters',
+} as const;
 
 function buildNodes(
   project: Project,
   assets: readonly Asset[],
-  kind: 'maps' | 'tilesets' | 'assets',
+  kind: 'maps' | 'tilesets' | 'assets' | 'characters',
   query: string,
   modified: Unsaved,
-  newMaps: ReadonlySet<string>,
+  edits: Edits,
 ): TreeNode[] {
+  const newMaps = new Set(edits.newMaps.map(({ map }) => map.id));
   const matches = (...names: string[]) =>
     names.some((name) => name.toLowerCase().includes(query));
   if (kind === 'tilesets') {
@@ -36,6 +36,31 @@ function buildNodes(
           (path) => path !== undefined && modified.files.has(path),
         ) && { note: 'edited' }),
       }));
+  }
+  if (kind === 'characters') {
+    const added = new Set(edits.newCharacters.map(({ sprite }) => sprite.id));
+    const sprites = project.sprites
+      .filter(({ id }) => matches(id, readable(id)))
+      .map(({ id, imagePath }) => ({
+        id,
+        label: readable(id.replace(/^SPRITE_/, '')),
+        ...(added.has(id)
+          ? { note: 'new' }
+          : (edits.characterPalettes.has(id) || modified.files.has(imagePath ?? '')) && {
+              note: 'edited',
+            }),
+      }));
+    const groups = project.mapGroups
+      .filter(({ id, outdoorSprites }) => outdoorSprites && matches(id, readable(id)))
+      .map(({ id, outdoorLabel }) => ({
+        id,
+        label: readable(id),
+        ...(edits.outdoorSprites.has(outdoorLabel ?? '') && { note: 'edited' }),
+      }));
+    return [
+      { id: 'list:characters', label: 'Characters', children: sprites },
+      { id: 'list:outdoors', label: 'Towns and routes', children: groups },
+    ].filter(({ children }) => children.length > 0);
   }
   if (kind === 'assets') {
     return ASSET_CATEGORIES.flatMap((category) => {
@@ -80,8 +105,7 @@ export interface ExplorerProps {
   readonly workspaceId: WorkspaceId;
   readonly selectedId: string | undefined;
   readonly modified: Unsaved;
-  /** Maps that are not in the project's files yet. */
-  readonly newMaps: ReadonlySet<string>;
+  readonly edits: Edits;
   readonly onSelect: (id: string) => void;
 }
 
@@ -91,17 +115,17 @@ export function Explorer({
   workspaceId,
   selectedId,
   modified,
-  newMaps,
+  edits,
   onSelect,
 }: ExplorerProps) {
   const [filter, setFilter] = useState('');
 
   if (!project) return <p>No project open.</p>;
-  if (workspaceId !== 'maps' && workspaceId !== 'tilesets' && workspaceId !== 'assets') {
+  if (workspaceId === 'pokemon') {
     return <p>Nothing to list for this workspace yet.</p>;
   }
   const query = filter.trim().toLowerCase();
-  const nodes = buildNodes(project, assets, workspaceId, query, modified, newMaps);
+  const nodes = buildNodes(project, assets, workspaceId, query, modified, edits);
   return (
     <>
       <input

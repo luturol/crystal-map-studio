@@ -1,4 +1,12 @@
 export type { AnimationCommand } from './animation';
+export {
+  arrangeSprites,
+  findOutdoorProblems,
+  FIRST_POKEMON_SPRITE,
+  type CharacterKind,
+  type CharacterSprite,
+  type LoadedSprites,
+} from './characters';
 export type { Color, MapArtwork, TileArtwork, TilesetArtwork } from './artwork';
 export type {
   Diagnostic,

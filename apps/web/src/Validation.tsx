@@ -1,6 +1,7 @@
 import {
   findEventProblems,
   findLinkProblems,
+  findOutdoorProblems,
   type Project,
 } from '@crystal-map-studio/core';
 import { useMemo } from 'react';
@@ -13,7 +14,14 @@ export function Validation({ project }: { readonly project: Project | undefined 
   const links = useMemo(() => {
     if (!project) return [];
     const maps = allMaps(project);
-    return [...findLinkProblems(maps), ...findEventProblems(maps, eventLimits(project))];
+    return [
+      ...findLinkProblems(maps),
+      ...findEventProblems(maps, eventLimits(project)),
+      ...findOutdoorProblems(project).map((message) => ({
+        severity: 'error' as const,
+        message,
+      })),
+    ];
   }, [project]);
   if (!project) return <p>Open a project to check it for problems.</p>;
   if (project.diagnostics.length === 0 && links.length === 0) {

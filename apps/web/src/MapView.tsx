@@ -791,6 +791,7 @@ export function MapView({
             map={map}
             maps={maps}
             limits={limits}
+            newSprites={edits.newCharacters.map(({ sprite }) => sprite.id)}
             loader={loader}
             selected={selectedEvent}
             onSelect={selectEvent}

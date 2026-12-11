@@ -101,6 +101,22 @@ The game has almost no room left for pictures of Pokémon and trainers. If build
 a section such as "Pics 16" grew too big, find the picture's line in `gfx/pics.asm`, and move
 it below `SECTION "Pics 20", ROMX`, which is empty.
 
+## Characters
+
+The **Characters** tab shows what people and objects on maps can look like.
+
+- **New character…** starts as a copy of another, or from a PNG of the same size. It moves as
+  the one it was copied from. **Draw** opens it for drawing.
+- **Palette** is what it has unless a map says otherwise.
+- A new character can be removed until you save, if nothing uses it.
+
+Indoor maps can show any character. Towns and routes can show only those in the list of their
+group, under **Towns and routes** in the project explorer. Choose a place in the list to put
+another character there. The game has little memory for them, so:
+
+- **no steps** means that the character glides when it walks.
+- **no room** means that it would look broken. Saving is not possible until you fix it.
+
 ## Save and build
 
 1. Choose **File → Save changes…** (⌘S or Ctrl+S) and look over the changes.

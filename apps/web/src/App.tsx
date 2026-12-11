@@ -7,9 +7,10 @@ import {
   Tabs,
   type Menu,
 } from '@crystal-map-studio/ui';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 
 import { useAssets } from './Assets';
+import { withCharacters, withNewImages } from './newCharacters';
 import { Explorer } from './Explorer';
 import { Inspector } from './Inspector';
 import { detectFolderAccess } from './platform/capabilities';
@@ -82,9 +83,19 @@ export function App({
   const [mapId, setMapId] = useState<string>();
   const [tilesetId, setTilesetId] = useState<string>();
   const [assetPath, setAssetPath] = useState<string>();
-  const assets = useAssets(files, source);
+  const [characterId, setCharacterId] = useState<string>();
+  const sourceAssets = useAssets(files, source);
 
   const edits = useMapEdits(source);
+  const { newCharacters, characterPalettes } = edits;
+  const assets = useMemo(
+    () => withCharacters(sourceAssets, newCharacters, characterPalettes),
+    [sourceAssets, newCharacters, characterPalettes],
+  );
+  const filesWithNew = useMemo(
+    () => files && withNewImages(files, newCharacters),
+    [files, newCharacters],
+  );
   const { project, documents, newMaps } = edits;
   const unsaved = edits.unsaved.files.size;
   const [leaving, setLeaving] = useState<'open' | 'close'>();
@@ -111,6 +122,7 @@ export function App({
       setMapId(undefined);
       setTilesetId(undefined);
       setAssetPath(undefined);
+      setCharacterId(undefined);
     });
   };
   const closeNow = () => {
@@ -142,7 +154,9 @@ export function App({
       ? { id: mapId, select: setMapId }
       : workspace.id === 'assets'
         ? { id: assetPath, select: setAssetPath }
-        : { id: tilesetId, select: setTilesetId };
+        : workspace.id === 'characters'
+          ? { id: characterId, select: setCharacterId }
+          : { id: tilesetId, select: setTilesetId };
   const mapCount = project?.mapGroups.flatMap(({ maps }) => maps).length;
 
   /** Undoes or redoes, showing the map where it happens. */
@@ -150,6 +164,11 @@ export function App({
     const place = type === 'undo' ? edits.undoPlace : edits.redoPlace;
     if (!place || !project) return;
     edits.dispatch({ type });
+    if (place.kind === 'character') {
+      setWorkspaceId('characters');
+      setCharacterId(place.id);
+      return;
+    }
     if (place.kind === 'asset') {
       setWorkspaceId('assets');
       setAssetPath(place.id);
@@ -336,7 +355,7 @@ export function App({
                   workspaceId={workspace.id}
                   selectedId={selection.id}
                   modified={edits.unsaved}
-                  newMaps={new Set(newMaps.map((newMap) => newMap.map.id))}
+                  edits={edits.edits}
                   onSelect={selection.select}
                 />
               </Panel>
@@ -356,10 +375,15 @@ export function App({
             }}
             sourceMap={sourceMap}
             tileset={tileset}
-            files={files}
+            files={filesWithNew}
             assets={assets}
             asset={asset}
-            onOpenAsset={setAssetPath}
+            characterId={characterId}
+            onSelectCharacter={setCharacterId}
+            onOpenAsset={(path) => {
+              if (path !== undefined) setWorkspaceId('assets');
+              setAssetPath(path);
+            }}
             loading={loading}
             error={error}
             onOpenProject={openProject}

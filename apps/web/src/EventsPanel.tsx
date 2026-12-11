@@ -37,7 +37,7 @@ const LABELS_FOR: Readonly<Record<string, ScriptLabel['kind']>> = {
   BGEVENT_IFNOTSET: 'condition',
 };
 
-function useEventOptions(loader: ArtworkLoader): EventOptions | undefined {
+export function useEventOptions(loader: ArtworkLoader): EventOptions | undefined {
   const [options, setOptions] = useState<EventOptions>();
   useEffect(() => {
     let current = true;
@@ -389,6 +389,8 @@ export interface SelectedEvent {
 }
 
 export interface EventsPanelProps {
+  /** Those that are not in the project's files yet. */
+  readonly newSprites: readonly string[];
   readonly map: GameMap;
   readonly maps: readonly GameMap[];
   readonly limits: EventLimits;
@@ -479,7 +481,11 @@ function Details({
 /** Lists and edits a map's characters, signs and triggers. */
 export function EventsPanel(props: EventsPanelProps) {
   const { map, loader, limits, selected, onSelect, onAdd } = props;
-  const options = useEventOptions(loader);
+  const known = useEventOptions(loader);
+  const options = known && {
+    ...known,
+    sprites: [...known.sprites, ...props.newSprites],
+  };
   const { events } = map;
   if (!events) {
     return (

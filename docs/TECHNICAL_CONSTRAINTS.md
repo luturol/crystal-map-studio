@@ -211,6 +211,17 @@ Durations and repeats were confirmed by timing them in an emulator.
 | Characters step for 4 ticks of the map, each 2 refreshes. The second step up or down is the first, mirrored          | `SetFacingStepAction`, `MaxOverworldDelay`, `data/sprites/facings.asm` |
 | Krabby's idle animation upstream has a `dorepeat` that does nothing                                                  | `gfx/pokemon/krabby/anim_idle.asm`                                     |
 
+## Answered in CMS 2.4
+
+| Fact                                                                                                                                                      | Source                                                       |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
+| A character's number is its place in `SPRITE_*` and in `OverworldSprites`, and numbers from `$80` are Pokémon. New ones go last, so that no other changes | `constants/sprite_constants.asm`, `data/sprites/sprites.asm` |
+| Both "Sprites" banks are nearly full, but graphics can be in any bank, so each new character has a section of its own                                     | `BANK(\1)` in `overworld_sprite`; built                      |
+| Indoor maps load what their characters need. Outdoor maps load exactly `MAX_OUTDOOR_SPRITES` from their group's list, however long it is                  | `AddIndoorSprites`, `AddOutdoorSprites`                      |
+| Sprites are loaded by type: walking, standing, then still. Those that stay still take 4 tiles, and all others 12                                          | `SortUsedSprites`, `GetSpriteLength`                         |
+| Only the first 128 tiles, with the player's, have their steps loaded too: the player and nine others                                                      | `ArrangeUsedSprites`, `GetUsedSprite`                        |
+| The second table has 128 tiles, but a sprite that fills its last one gets garbage instead                                                                 | `jr c, .quit` in `ArrangeUsedSprites`; seen in an emulator   |
+
 ## To research
 
 | Question                                                      | Before        |

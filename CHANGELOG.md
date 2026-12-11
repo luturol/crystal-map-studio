@@ -6,6 +6,8 @@ Follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- CMS 2.4: create characters, change their palettes, and choose which ones towns and routes
+  load.
 - CMS 2.3: play the animations of characters and Pokémon, and edit those of Pokémon.
 - CMS 2.2: draw on the project's images, and edit its palettes.
 - CMS 2.1: browse the project's images, see what uses them, and replace or export them.

@@ -1,4 +1,6 @@
+import { FIRST_POKEMON_SPRITE } from '@crystal-map-studio/core';
 import type {
+  CharacterSprite,
   Diagnostic,
   GameMap,
   MapGroup,
@@ -13,7 +15,7 @@ import { ProjectFormatError, type ProjectFiles } from './files';
 import { readEquates } from './collision';
 import { readEvents, readScript } from './events';
 import { readConnections, readScriptedWarps, readWarps } from './links';
-import { readOutdoorSprites } from './sprites';
+import { readOutdoorSprites, readSpriteEntries } from './sprites';
 
 /** Maps whose lighting ignores the clock. `PALETTE_AUTO` is absent: it follows it. */
 const FIXED_TIMES: Readonly<Record<string, TimeOfDay>> = {
@@ -133,8 +135,33 @@ async function readOptional(
 }
 
 function outdoorSpritesOf(document: AsmDocument | undefined, group: number) {
-  const outdoorSprites = document && readOutdoorSprites(document, group);
-  return outdoorSprites && { outdoorSprites };
+  const list = document && readOutdoorSprites(document, group);
+  return list && { outdoorSprites: list.sprites, outdoorLabel: list.label };
+}
+
+/** As upstream, in case it is not found. */
+const DEFAULT_OUTDOOR_SPRITES = 23;
+
+async function loadMaxOutdoorSprites(files: ProjectFiles): Promise<number> {
+  const document = await readOptional(files, 'constants/map_data_constants.asm');
+  const found = document && readEquates(document).get('MAX_OUTDOOR_SPRITES');
+  return found ?? DEFAULT_OUTDOOR_SPRITES;
+}
+
+async function loadSprites(files: ProjectFiles): Promise<CharacterSprite[]> {
+  const [constants, entries, graphics] = await Promise.all([
+    readOptional(files, 'constants/sprite_constants.asm'),
+    readOptional(files, 'data/sprites/sprites.asm'),
+    readOptional(files, 'gfx/sprites.asm'),
+  ]);
+  if (!constants || !entries || !graphics) return [];
+  const list = readSpriteEntries(entries);
+  const paths = findIncludedFiles(graphics);
+  return Array.from(readConstants(constants, 'SPRITE_')).flatMap(([id, number]) => {
+    const entry = number < FIRST_POKEMON_SPRITE ? list[number - 1] : undefined;
+    const imagePath = entry && paths.get(entry.graphics)?.replace(/\.2bpp$/, '.png');
+    return entry ? [{ id, number, imagePath, ...entry }] : [];
+  });
 }
 
 /** The player is an object too. */
@@ -411,7 +438,9 @@ export async function loadProject(name: string, files: ProjectFiles): Promise<Pr
     name,
     maxCharacters: await loadMaxCharacters(files),
     blockBufferSize: await loadBlockBufferSize(files),
+    maxOutdoorSprites: await loadMaxOutdoorSprites(files),
     mapGroups,
+    sprites: await loadSprites(files),
     tilesets,
     diagnostics: list,
   };

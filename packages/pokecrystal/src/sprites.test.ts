@@ -16,8 +16,8 @@ describe('readSpriteEntries', () => {
     const text =
       'OverworldSprites:\n\ttable_width 6\n\toverworld_sprite LassGFX, 12, WALKING_SPRITE, PAL_OW_RED\n\toverworld_sprite BallGFX, 4, STILL_SPRITE, PAL_OW_BLUE\n';
     expect(readSpriteEntries(parse(text))).toEqual([
-      { graphics: 'LassGFX', isStill: false, palette: 'PAL_OW_RED' },
-      { graphics: 'BallGFX', isStill: true, palette: 'PAL_OW_BLUE' },
+      { graphics: 'LassGFX', tiles: '12', kind: 'walking', palette: 'PAL_OW_RED' },
+      { graphics: 'BallGFX', tiles: '4', kind: 'still', palette: 'PAL_OW_BLUE' },
     ]);
   });
 });
@@ -66,8 +66,14 @@ describe('readOutdoorSprites', () => {
     const document = parse(
       'OutdoorSprites:\n\tdw One\n\tdw Two\n\tassert_table_length 2\n\nOne:\n\tdb SPRITE_A\n\tdb SPRITE_B\nTwo:\nThree:\n\tdb SPRITE_C\n',
     );
-    expect(readOutdoorSprites(document, 1)).toEqual(['SPRITE_A', 'SPRITE_B']);
-    expect(readOutdoorSprites(document, 2)).toEqual(['SPRITE_C']);
+    expect(readOutdoorSprites(document, 1)).toEqual({
+      label: 'One',
+      sprites: ['SPRITE_A', 'SPRITE_B'],
+    });
+    expect(readOutdoorSprites(document, 2)).toEqual({
+      label: 'Two',
+      sprites: ['SPRITE_C'],
+    });
     expect(readOutdoorSprites(document, 3)).toBeUndefined();
   });
 });

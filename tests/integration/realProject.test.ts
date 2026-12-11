@@ -9,6 +9,7 @@ import {
   prepareImage,
 } from '@crystal-map-studio/assets';
 import {
+  findOutdoorProblems,
   findEventProblems,
   findLinkProblems,
   shiftLinks,
@@ -134,6 +135,13 @@ describe.skipIf(!root)('a real pokecrystal checkout', () => {
       if (problem) problems.push(problem);
     }
     expect(problems).toEqual([]);
+  });
+
+  it('reads every character, and agrees that outdoor lists fit', async () => {
+    const project = await loadProject('real', diskFiles(directory));
+    expect(project.sprites.length).toBeGreaterThan(90);
+    expect(project.sprites.filter(({ imagePath }) => !imagePath)).toEqual([]);
+    expect(findOutdoorProblems(project)).toEqual([]);
   });
 
   it('understands every animation, and plays each to its end', async () => {

@@ -8,6 +8,7 @@ import type {
 import { useState } from 'react';
 
 import { TilesetStudio } from './TilesetStudio';
+import { CharacterStudio } from './CharacterStudio';
 import { AssetGallery } from './Assets';
 import { AssetView } from './AssetView';
 import { PaletteView } from './PaletteView';
@@ -28,6 +29,8 @@ export interface StageProps {
   readonly files: ProjectFiles | undefined;
   readonly assets: readonly Asset[];
   readonly asset: Asset | undefined;
+  readonly characterId: string | undefined;
+  readonly onSelectCharacter: (id: string | undefined) => void;
   readonly onOpenAsset: (path: string | undefined) => void;
   readonly loading: boolean;
   readonly error: string | undefined;
@@ -108,13 +111,15 @@ export function Stage(props: StageProps) {
   const drawn = ready !== undefined && map !== undefined;
   const studio = ready && project ? props.tileset : undefined;
   const gallery = ready && project && workspace.id === 'assets' && props.files;
+  const characters =
+    ready && project && workspace.id === 'characters' ? props.files : undefined;
   const closeAsset = () => {
     if (props.asset) setAssetCategory(props.asset.category);
     props.onOpenAsset(undefined);
   };
   return (
     <div
-      className={drawn || studio || gallery ? 'stage stage-map' : 'stage'}
+      className={drawn || studio || gallery || characters ? 'stage stage-map' : 'stage'}
       id="workspace"
       role="tabpanel"
       aria-labelledby={`tab-${workspace.id}`}
@@ -152,6 +157,19 @@ export function Stage(props: StageProps) {
           edits={edits}
           view={view}
           onViewChange={setView}
+          onOpenMap={props.onOpenMap}
+        />
+      ) : ready && project && edits.source && characters ? (
+        <CharacterStudio
+          project={project}
+          source={edits.source}
+          loader={ready}
+          files={characters}
+          assets={props.assets}
+          edits={edits}
+          selectedId={props.characterId}
+          onSelect={props.onSelectCharacter}
+          onOpenAsset={props.onOpenAsset}
           onOpenMap={props.onOpenMap}
         />
       ) : ready && project && gallery ? (

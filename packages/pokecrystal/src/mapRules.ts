@@ -1,4 +1,4 @@
-import type { Project, Size } from '@crystal-map-studio/core';
+import { FIRST_POKEMON_SPRITE, type Project, type Size } from '@crystal-map-studio/core';
 
 /** The game keeps this many blocks of the surroundings on every side of a map. */
 const PADDING = 3;
@@ -47,3 +47,32 @@ export function mapNameProblem(
     .find((map) => map.id === id || map.name.toLowerCase() === name.toLowerCase());
   return clash && `The project already has ${clash.name} (${clash.id}).`;
 }
+
+/** `PineKeeper` and `pine keeper` become `SPRITE_PINE_KEEPER`. */
+export const spriteFromName = (name: string): string =>
+  `SPRITE_${constantFromName(name.trim()).replace(/ +/g, '_')}`;
+
+/** Names that pokecrystal's source has for other things. */
+const RESERVED_SPRITES = /^SPRITE_(NONE|POKEMON|VARS|ANIM_.*|GFX_.*)$/;
+
+/** Why a new character cannot have this name, or `undefined` if it can. */
+export function spriteNameProblem(
+  name: string,
+  { sprites }: Pick<Project, 'sprites'>,
+  taken: readonly string[],
+): string | undefined {
+  if (!/^[A-Za-z][A-Za-z\d ]*$/.test(name.trim())) {
+    return 'The name must start with a letter and contain only letters, digits and spaces, such as Pine Keeper.';
+  }
+  const id = spriteFromName(name);
+  if (RESERVED_SPRITES.test(id) || taken.includes(id)) {
+    return `The project already has ${id}.`;
+  }
+  if (nextSpriteNumber(sprites) >= FIRST_POKEMON_SPRITE) {
+    return 'The game has no room for more characters.';
+  }
+  return undefined;
+}
+
+export const nextSpriteNumber = (sprites: Project['sprites']): number =>
+  Math.max(0, ...sprites.map(({ number }) => number)) + 1;

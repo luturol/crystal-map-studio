@@ -9,7 +9,11 @@ import { describe, expect, it } from 'vitest';
 import {
   allMaps,
   createMap,
+  createCharacter,
   editAnimation,
+  editCharacterPalette,
+  editOutdoorSprites,
+  removeCharacter,
   editLinks,
   editPalette,
   eventLimits,
@@ -46,6 +50,8 @@ const PROJECT: Project = {
   name: 'p',
   blockBufferSize: 1300,
   maxCharacters: 15,
+  maxOutdoorSprites: 23,
+  sprites: [],
   tilesets: [],
   diagnostics: [],
   mapGroups: [
@@ -198,6 +204,61 @@ describe('findUnsaved', () => {
     const { files, maps } = findUnsaved(PROJECT, edits);
     expect([...files].toSorted()).toEqual(['maps/A.asm', 'maps/B.asm', 'maps/B2.asm']);
     expect([...maps].toSorted()).toEqual(['A', 'B', 'B2']);
+  });
+
+  it('includes characters, until they are as they were', () => {
+    const sprite = (number: number) => ({
+      id: `SPRITE_${number}`,
+      number,
+      graphics: '',
+      imagePath: `${number}.png`,
+      tiles: '12',
+      kind: 'walking' as const,
+      palette: 'PAL_OW_RED',
+    });
+    const project = {
+      ...PROJECT,
+      sprites: [sprite(1)],
+      mapGroups: PROJECT.mapGroups.map((group) => ({
+        ...group,
+        outdoorLabel: 'List',
+        outdoorSprites: ['SPRITE_1'],
+      })),
+    };
+    const files = (edits: Edits) => [...findUnsaved(project, edits).files];
+    const start = NEW_HISTORY.edits;
+
+    const blue = editCharacterPalette(start, project, 'SPRITE_1', 'PAL_OW_BLUE');
+    expect(files(blue)).toEqual(['data/sprites/sprites.asm']);
+    expect(withEdits(project, blue).sprites[0]?.palette).toBe('PAL_OW_BLUE');
+    expect(files(editCharacterPalette(blue, project, 'SPRITE_1', 'PAL_OW_RED'))).toEqual(
+      [],
+    );
+
+    const list = editOutdoorSprites(start, project, 'List', 1, 'SPRITE_2');
+    expect(withEdits(project, list).mapGroups[0]?.outdoorSprites).toEqual([
+      'SPRITE_1',
+      'SPRITE_2',
+    ]);
+    expect(files(list)).toEqual(['data/maps/outdoor_sprites.asm']);
+    expect(editOutdoorSprites(start, project, 'List', 5, 'SPRITE_2')).toBe(start);
+    const other = editOutdoorSprites(start, project, 'List', 0, 'SPRITE_2');
+    expect(files(editOutdoorSprites(other, project, 'List', 0, 'SPRITE_1'))).toEqual([]);
+
+    const image = new Uint8Array();
+    const two = [2, 3].reduce(
+      (edits, number) => createCharacter(edits, { sprite: sprite(number), image }),
+      start,
+    );
+    expect(files(two)).toContain('gfx/sprites.asm');
+    const one = removeCharacter(two, 'SPRITE_2');
+    expect(withEdits(project, one).sprites.map(({ id, number }) => [id, number])).toEqual(
+      [
+        ['SPRITE_1', 1],
+        ['SPRITE_3', 2],
+      ],
+    );
+    expect(files(removeCharacter(one, 'SPRITE_3'))).toEqual([]);
   });
 
   it('includes animations, until they are as they were', () => {

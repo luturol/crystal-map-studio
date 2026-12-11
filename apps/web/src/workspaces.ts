@@ -22,7 +22,7 @@ export const WORKSPACES = [
   {
     id: 'characters',
     label: 'Characters',
-    summary: 'Draw overworld characters and trainer battle sprites.',
+    summary: 'Create characters, and choose which ones towns and routes load.',
     phase: 'CMS 2.4',
   },
   {

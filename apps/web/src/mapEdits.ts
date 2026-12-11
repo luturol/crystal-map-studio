@@ -7,10 +7,12 @@ import {
   shiftLinks,
   type AnimationCommand,
   type BlockChanges,
+  type CharacterSprite,
   type BlockDocument,
   type Color,
   type EventLimits,
   type GameMap,
+  type MapGroup,
   type LinkChanges,
   type Links,
   type Margins,
@@ -40,6 +42,17 @@ export interface Edits {
   readonly palettes: ReadonlyMap<string, PaletteEdit>;
   /** Pokémon's animations, by path. */
   readonly animations: ReadonlyMap<string, AnimationEdit>;
+  readonly newCharacters: readonly NewCharacter[];
+  /** The palettes of characters that were given another, by sprite. */
+  readonly characterPalettes: ReadonlyMap<string, string>;
+  /** Sprites of outdoor maps, by the name of their list. */
+  readonly outdoorSprites: ReadonlyMap<string, readonly string[]>;
+}
+
+export interface NewCharacter {
+  readonly sprite: CharacterSprite & { readonly imagePath: string };
+  /** A PNG, before any drawing. */
+  readonly image: Uint8Array;
 }
 
 export interface AnimationEdit {
@@ -65,6 +78,9 @@ export const NO_EDITS: Edits = {
   images: new Map(),
   palettes: new Map(),
   animations: new Map(),
+  newCharacters: [],
+  characterPalettes: new Map(),
+  outdoorSprites: new Map(),
 };
 
 export const allMaps = (project: Project): GameMap[] =>
@@ -83,11 +99,14 @@ export function eventLimits({ maxCharacters, mapGroups }: Project): EventLimits 
   return { maxCharacters, sprites };
 }
 
+function outdoorSpritesOf({ outdoorLabel }: MapGroup, edits: Edits) {
+  const outdoorSprites = edits.outdoorSprites.get(outdoorLabel ?? '');
+  return outdoorSprites && { outdoorSprites };
+}
+
 /** The project as it would be with the edits. */
-export function withEdits(
-  project: Project,
-  { documents, newMaps, links, tilesets }: Edits,
-): Project {
+export function withEdits(project: Project, edits: Edits): Project {
+  const { documents, newMaps, links, tilesets } = edits;
   const edited = (map: GameMap): GameMap => {
     const document = documents.get(map.blocksPath);
     // Maps of different sizes can share a file, but then it is never resized.
@@ -99,6 +118,12 @@ export function withEdits(
   };
   return {
     ...project,
+    sprites: [...project.sprites, ...edits.newCharacters.map(({ sprite }) => sprite)].map(
+      (sprite) => ({
+        ...sprite,
+        palette: edits.characterPalettes.get(sprite.id) ?? sprite.palette,
+      }),
+    ),
     tilesets: project.tilesets.map((tileset) => {
       const metatiles = tilesets.metatiles.get(tileset.metatilesPath)?.current;
       return metatiles
@@ -107,6 +132,7 @@ export function withEdits(
     }),
     mapGroups: project.mapGroups.map((group) => ({
       ...group,
+      ...outdoorSpritesOf(group, edits),
       maps: [
         ...group.maps,
         ...newMaps.filter(({ groupId }) => groupId === group.id).map(({ map }) => map),
@@ -216,6 +242,68 @@ export function editAnimation(
   return { ...edits, animations };
 }
 
+export const createCharacter = (edits: Edits, character: NewCharacter): Edits => ({
+  ...edits,
+  newCharacters: [...edits.newCharacters, character],
+});
+
+/** Removes a character that is not in the project's files yet. */
+export function removeCharacter(edits: Edits, id: string): Edits {
+  const removed = edits.newCharacters.find(({ sprite }) => sprite.id === id);
+  if (!removed) return edits;
+  const images = new Map(edits.images);
+  images.delete(removed.sprite.imagePath);
+  const characterPalettes = new Map(edits.characterPalettes);
+  characterPalettes.delete(id);
+  const rest = edits.newCharacters.filter((one) => one !== removed);
+  const { number } = removed.sprite;
+  return {
+    ...edits,
+    images,
+    characterPalettes,
+    // Numbers have to stay without gaps.
+    newCharacters: rest.map((one) =>
+      one.sprite.number < number
+        ? one
+        : { ...one, sprite: { ...one.sprite, number: one.sprite.number - 1 } },
+    ),
+  };
+}
+
+/** Gives a character another palette. */
+export function editCharacterPalette(
+  edits: Edits,
+  project: Project,
+  id: string,
+  palette: string,
+): Edits {
+  const before = withEdits(project, edits).sprites.find((one) => one.id === id);
+  if (!before || before.palette === palette) return edits;
+  const characterPalettes = new Map(edits.characterPalettes);
+  const original = project.sprites.find((one) => one.id === id);
+  if (original?.palette === palette) characterPalettes.delete(id);
+  else characterPalettes.set(id, palette);
+  return { ...edits, characterPalettes };
+}
+
+/** Puts a sprite in a place of a list, or after its end. */
+export function editOutdoorSprites(
+  edits: Edits,
+  project: Project,
+  label: string,
+  place: number,
+  sprite: string,
+): Edits {
+  const original = project.mapGroups.find((one) => one.outdoorLabel === label);
+  const before = edits.outdoorSprites.get(label) ?? original?.outdoorSprites;
+  if (!before || place > before.length || before[place] === sprite) return edits;
+  const current = before.toSpliced(place, 1, sprite);
+  const outdoorSprites = new Map(edits.outdoorSprites);
+  if (same(current, original?.outdoorSprites)) outdoorSprites.delete(label);
+  else outdoorSprites.set(label, current);
+  return { ...edits, outdoorSprites };
+}
+
 export function createMap(edits: Edits, newMap: NewMap): Edits {
   const { width, height, blocksPath } = newMap.map;
   return {
@@ -269,6 +357,15 @@ export function findUnsaved(project: Project, edits: Edits): Unsaved {
   for (const path of edits.images.keys()) files.add(path);
   for (const path of edits.palettes.keys()) files.add(path);
   for (const path of edits.animations.keys()) files.add(path);
+  for (const { sprite } of edits.newCharacters) {
+    files.add(sprite.imagePath);
+    files.add('constants/sprite_constants.asm');
+    files.add('gfx/sprites.asm');
+  }
+  if (edits.newCharacters.length > 0 || edits.characterPalettes.size > 0) {
+    files.add('data/sprites/sprites.asm');
+  }
+  if (edits.outdoorSprites.size > 0) files.add('data/maps/outdoor_sprites.asm');
   const before = new Map(allMaps(project).map((map) => [map.id, map]));
   for (const [id, { warps, connections, events }] of edits.links) {
     const map = before.get(id);
@@ -287,7 +384,7 @@ export function findUnsaved(project: Project, edits: Edits): Unsaved {
 }
 
 export interface Place {
-  readonly kind: 'map' | 'tileset' | 'asset';
+  readonly kind: 'map' | 'tileset' | 'asset' | 'character';
   readonly id: string;
 }
 
