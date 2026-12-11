@@ -47,3 +47,10 @@ export function addRepeat(commands: Commands, index: number, count: number): Com
   // The command is now after the one that was added.
   return addCommand(started, index + 2, { type: 'goBack', to: index + 1 });
 }
+
+/** Follows the removal of a frame of the picture. The first one is shown in its place. */
+export const removeFrameFrom = (commands: Commands, frame: number): Commands =>
+  commands.map((command) => {
+    if (command.type !== 'frame' || command.frame < frame) return command;
+    return { ...command, frame: command.frame === frame ? 0 : command.frame - 1 };
+  });

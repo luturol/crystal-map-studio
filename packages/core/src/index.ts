@@ -25,6 +25,8 @@ export type {
   ScriptLabel,
   MapGroup,
   Project,
+  Icon,
+  Species,
   Tileset,
   TimeOfDay,
 } from './project';

@@ -1,4 +1,5 @@
-import { encodePngNow, type IndexedImage } from '@crystal-map-studio/assets';
+import { encodePngNow, isSameColor, type IndexedImage } from '@crystal-map-studio/assets';
+import type { Color } from '@crystal-map-studio/core';
 
 import { replaceImage, type Edits } from './mapEdits';
 
@@ -12,6 +13,7 @@ export function rememberImage(png: Uint8Array, image: IndexedImage): void {
 }
 
 const isSame = (a: IndexedImage, b: IndexedImage) =>
+  a.height === b.height &&
   a.pixels.every((color, index) => color === b.pixels[index]) &&
   JSON.stringify(a.palette) === JSON.stringify(b.palette);
 
@@ -32,4 +34,27 @@ export function editImage(
   const png = encodePngNow(next);
   known.set(png, next);
   return replaceImage(edits, path, original, png);
+}
+
+/**
+ * Changes a color in every image that shares a palette.
+ *
+ * @param originals By path, the images that share it.
+ */
+export function recolorImages(
+  edits: Edits,
+  originals: ReadonlyMap<string, Uint8Array | null>,
+  palette: readonly Color[],
+  index: number,
+  color: Color,
+): Edits {
+  const changed = palette.with(index, color);
+  // Two that look the same could not be told apart again.
+  if (changed.some((one, at) => at !== index && isSameColor(one, color))) return edits;
+  let next = edits;
+  for (const [path, original] of originals) {
+    if (!original) continue;
+    next = editImage(next, path, original, (image) => ({ ...image, palette: changed }));
+  }
+  return next;
 }

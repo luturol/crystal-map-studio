@@ -13,12 +13,14 @@ import type {
 } from '@crystal-map-studio/core';
 
 import { AsmDocument, parseNumber, type AsmStatement } from './asm';
-import { readConstants, statementsAfter } from './asmData';
+import { includedPath, readConstants, statementsAfter } from './asmData';
 import { editAnimation, readAnimation } from './animations';
 import { alignLists, AsmEditor, editStatements } from './asmEdit';
 import { ProjectFormatError, type ProjectFiles } from './files';
 import { loadProject } from './loadProject';
 import { readColors } from './palettes';
+import { isRedrawn, PictureSpace, pngPath } from './pictureSpace';
+import { SPECIES_ICONS } from './species';
 import { classNames, classPalettes, picturePointers, TRAINER_PATHS } from './trainers';
 
 export interface ProjectChanges {
@@ -550,15 +552,14 @@ async function editSprites(
   }
 }
 
-/** Where most projects have room for more pictures, as upstream. */
-const ROOMY_SECTION = '"Pics 20"';
-
 /** Adds a picture of trainers to the project's list. */
 async function addPicture(
   workspace: Workspace,
   files: ProjectFiles,
   label: string,
   imagePath: string,
+  space: PictureSpace,
+  image: Uint8Array | undefined,
 ): Promise<void> {
   const editor = await workspace.edit(TRAINER_PATHS.pictures);
   const { statements } = editor.document;
@@ -575,7 +576,9 @@ async function addPicture(
     ({ name, args }) => name === 'SECTION' && /^"Pics\b/.test(args[0]?.text ?? ''),
   );
   const section =
-    sections.find(({ args }) => args[0]?.text === ROOMY_SECTION) ?? sections.at(-1);
+    (image && (await space.take(imagePath, image))) ??
+    sections.find(({ args }) => args[0]?.text === '"Pics 20"') ??
+    sections.at(-1);
   if (!section) {
     throw new ProjectFormatError(
       `${imagePath} cannot be added, because ${TRAINER_PATHS.pictures} has no section for pictures.`,
@@ -587,12 +590,83 @@ async function addPicture(
   );
 }
 
+async function measureSpace(
+  workspace: Workspace,
+  files: ProjectFiles,
+  binaries: ProjectChanges['binaries'],
+): Promise<PictureSpace> {
+  const { document } = await workspace.edit(TRAINER_PATHS.pictures);
+  return new PictureSpace(
+    document,
+    async (path) => binaries.get(path) ?? (await files.read(path)),
+  );
+}
+
+/**
+ * Moves pictures that were redrawn to where there is room. They are compressed, so the
+ * smallest change can make them too big for the place they are in.
+ */
+async function movePictures(
+  workspace: Workspace,
+  files: ProjectFiles,
+  binaries: ProjectChanges['binaries'],
+  space: PictureSpace,
+  orphans: ReadonlySet<string>,
+): Promise<void> {
+  const editor = await workspace.edit(TRAINER_PATHS.pictures);
+  const { document } = editor;
+  interface Redrawn {
+    readonly statement: AsmStatement;
+    readonly current: AsmStatement;
+    readonly line: string;
+    readonly path: string;
+    readonly before: Uint8Array;
+    readonly after: Uint8Array;
+  }
+  const redrawn: Redrawn[] = [];
+  let current: AsmStatement | undefined;
+  for (const statement of document.statements) {
+    if (statement.name === 'SECTION') current = statement;
+    const built = includedPath(statement);
+    const path = built === undefined ? undefined : pngPath(built);
+    const after = path === undefined ? undefined : binaries.get(path);
+    if (path === undefined || !current || !after) continue;
+    if (orphans.has(path) || space.has(statement)) continue;
+    const before = await files.read(path);
+    if (!before || !(await isRedrawn(before, after))) continue;
+    // Only a line that has all there is to it, which is how all of them are.
+    const start = document.text.lastIndexOf('\n', statement.start - 1) + 1;
+    const line = document.text.slice(start, statement.end).trimEnd();
+    const [label] = statement.labels;
+    if (statement.labels.length !== 1 || !line.startsWith(`${label}:`)) continue;
+    redrawn.push({ statement, current, line, path, before, after });
+  }
+
+  const move = async (picture: Redrawn, section: AsmStatement) => {
+    editor.removeLine(picture.statement);
+    editor.insertAfter(section, `\n${picture.line}`);
+    await space.leave(picture.current, picture.path, picture.before);
+  };
+  const others: Redrawn[] = [];
+  for (const picture of redrawn) {
+    const section = await space.take(picture.path, picture.after);
+    if (section) await move(picture, section);
+    else others.push(picture);
+  }
+  for (const picture of others) {
+    if (space.wasLeft(picture.current)) continue;
+    const section = await space.takeVacated(picture.path, picture.after);
+    if (section) await move(picture, section);
+  }
+}
+
 async function editTrainers(
   workspace: Workspace,
   files: ProjectFiles,
-  before: Project,
-  after: Project,
+  { before, after, binaries }: ProjectChanges,
 ): Promise<void> {
+  const space = await measureSpace(workspace, files, binaries);
+  const orphans = new Set<string>();
   /** The files with new colors, by number of class. */
   const colors = new Map<number, string>();
   const old = new Map(before.trainers.map((trainer) => [trainer.id, trainer]));
@@ -609,7 +683,14 @@ async function editTrainers(
     if (known.picture === picture || imagePath === undefined) continue;
     if (!pictures.has(picture)) {
       pictures.add(picture);
-      await addPicture(workspace, files, picture, imagePath);
+      await addPicture(
+        workspace,
+        files,
+        picture,
+        imagePath,
+        space,
+        binaries.get(imagePath),
+      );
     }
     const pointers = await workspace.edit(TRAINER_PATHS.pointers);
     const pointer = picturePointers(pointers.document)[number - 1];
@@ -628,25 +709,46 @@ async function editTrainers(
     palettes.replaceArgument(palette, 0, `"${file}"`);
     colors.set(number, `"${file}"`);
   }
-  if (colors.size === 0) return;
-
-  // The build makes a trainer's picture only if its colors are used too, so one that no
-  // class has any more would break it. Its PNG stays.
-  const list = classPalettes((await workspace.edit(TRAINER_PATHS.palettes)).document);
-  const usedColors = new Set(
-    list.map(({ args }, index) => colors.get(index) ?? args[0]?.text),
-  );
-  const usedPictures = new Set(after.trainers.map(({ picture }) => picture));
-  const editor = await workspace.edit(TRAINER_PATHS.pictures);
-  for (const { picture, imagePath } of new Map(
-    before.trainers.map((trainer) => [trainer.picture, trainer]),
-  ).values()) {
-    if (usedPictures.has(picture) || imagePath === undefined) continue;
-    if (usedColors.has(`"${imagePath.replace(/\.png$/, '.gbcpal')}"`)) continue;
-    const statement = editor.document.statements.find(({ labels }) =>
-      labels.includes(picture),
+  if (colors.size > 0) {
+    // The build makes a trainer's picture only if its colors are used too, so one that no
+    // class has any more would break it. Its PNG stays.
+    const list = classPalettes((await workspace.edit(TRAINER_PATHS.palettes)).document);
+    const usedColors = new Set(
+      list.map(({ args }, index) => colors.get(index) ?? args[0]?.text),
     );
-    if (statement) editor.removeLine(statement);
+    const usedPictures = new Set(after.trainers.map(({ picture }) => picture));
+    const editor = await workspace.edit(TRAINER_PATHS.pictures);
+    for (const { picture, imagePath } of new Map(
+      before.trainers.map((trainer) => [trainer.picture, trainer]),
+    ).values()) {
+      if (usedPictures.has(picture) || imagePath === undefined) continue;
+      if (usedColors.has(`"${imagePath.replace(/\.png$/, '.gbcpal')}"`)) continue;
+      const statement = editor.document.statements.find(({ labels }) =>
+        labels.includes(picture),
+      );
+      if (statement) {
+        editor.removeLine(statement);
+        orphans.add(imagePath);
+      }
+    }
+  }
+  await movePictures(workspace, files, binaries, space, orphans);
+}
+
+async function editSpecies(
+  workspace: Workspace,
+  before: Project,
+  after: Project,
+): Promise<void> {
+  const old = new Map(before.species.map(({ id, icon }) => [id, icon]));
+  for (const { id, number, icon } of after.species) {
+    if (old.get(id) === icon) continue;
+    const editor = await workspace.edit(SPECIES_ICONS);
+    const statement = statementsAfter(editor.document, 'MonMenuIcons').filter(
+      ({ name }) => name === 'db',
+    )[number - 1];
+    if (!statement) throw new Error(`No icon for ${id}`);
+    editor.replaceArgument(statement, 0, icon);
   }
 }
 
@@ -743,6 +845,7 @@ const essence = (project: Project) => ({
     number,
     ...Object.entries(sprite).toSorted(([a], [b]) => a.localeCompare(b)),
   ]),
+  species: project.species,
   trainers: project.trainers.map(({ id, name, picture, imagePath }) => [
     id,
     name,
@@ -837,7 +940,11 @@ export async function planExport(
     );
   }
   await editSprites(workspace, files, before, after);
-  await editTrainers(workspace, files, before, after);
+  const changesPictures =
+    !isSame(before.trainers, after.trainers) ||
+    [...binaries.keys()].some((path) => /^gfx\/(pokemon|trainers)\//.test(path));
+  if (changesPictures) await editTrainers(workspace, files, changes);
+  await editSpecies(workspace, before, after);
   for (const [path, names] of collisions) {
     editCollision(await workspace.edit(path), names, path);
   }

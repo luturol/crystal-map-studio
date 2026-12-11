@@ -10,6 +10,7 @@ import {
   moveCommand,
   playAnimation,
   removeCommand,
+  removeFrameFrom,
   stepAt,
 } from '.';
 
@@ -113,6 +114,11 @@ describe('editing', () => {
   it('does not move anything out of the list', () => {
     expect(moveCommand(commands, 0, -1)).toBe(commands);
     expect(moveCommand(commands, 4, 5)).toBe(commands);
+  });
+
+  it('follows the removal of a frame', () => {
+    const list = [frame(1, 1), frame(2, 1), frame(3, 1), goBack(2)];
+    expect(text(removeFrameFrom(list, 2))).toBe('f1 f0 f2 b2');
   });
 
   it('changes and repeats a command', () => {

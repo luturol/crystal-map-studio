@@ -55,6 +55,8 @@ const PROJECT: Project = {
   maxCharacters: 15,
   maxOutdoorSprites: 23,
   sprites: [],
+  species: [],
+  icons: [],
   trainers: [],
   glyphs: [],
   tilesets: [],

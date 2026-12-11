@@ -1,7 +1,6 @@
 import {
   describeImage,
   findPaletteProblem,
-  isSameColor,
   prepareImage,
   type IndexedImage,
 } from '@crystal-map-studio/assets';
@@ -14,7 +13,7 @@ import { ColorInput, cssColor } from './ColorInput';
 import { BouncePlayer, WalkPlayer } from './Animation';
 import { Timeline } from './Timeline';
 import { GRAYS, useGameColors, useImages, type ColorsAt } from './spriteImages';
-import { editImage } from './imageEdits';
+import { editImage, recolorImages } from './imageEdits';
 import {
   allMaps,
   editAnimation,
@@ -174,8 +173,18 @@ export function AssetView({
     if (!original || kind === 'palette') return;
     try {
       const { width, height } = await describeImage(original);
-      const rules = { width, height, colors: kind };
-      apply(await prepareImage(new Uint8Array(await chosen.arrayBuffer()), rules));
+      const bytes = new Uint8Array(await chosen.arrayBuffer());
+      // An animation can have any number of frames.
+      const given =
+        asset.animationPaths && (await describeImage(bytes).catch(() => null));
+      const isOtherLength =
+        given?.width === width && given.height % width === 0 && given.height > width;
+      const rules = {
+        width,
+        height: isOtherLength ? given.height : height,
+        colors: kind,
+      };
+      apply(await prepareImage(bytes, rules));
       setProblem(undefined);
     } catch (reason) {
       setProblem(reason instanceof Error ? reason.message : String(reason));
@@ -184,23 +193,7 @@ export function AssetView({
   /** Changes a color in every image that shares the palette. */
   const recolor = (index: number, next: Color, stroke: number) => {
     if (!own || !originals) return;
-    const changed = own.with(index, next);
-    // Two that look the same could not be told apart again.
-    if (changed.some((one, at) => at !== index && isSameColor(one, next))) return;
-    dispatch(
-      (before) =>
-        [...originals].reduce(
-          (current, [one, bytes]) =>
-            bytes
-              ? editImage(current, one, bytes, (old: IndexedImage) => ({
-                  ...old,
-                  palette: changed,
-                }))
-              : current,
-          before,
-        ),
-      stroke,
-    );
+    dispatch((before) => recolorImages(before, originals, own, index, next), stroke);
   };
   const recolorShiny = (index: number, next: Color, stroke: number) => {
     if (shinyPath === undefined || !shinyFile) return;
@@ -361,8 +354,9 @@ export function AssetView({
           )}
           {kind === 'color' && (
             <p>
-              The game has little room for these pictures. If building says that a “Pics”
-              section grew too big, move this picture’s line in gfx/pics.asm to “Pics 20”.
+              Saving moves a picture that was redrawn to where the game has room for it.
+              There is room for about 20. If building says that a “Pics” section grew too
+              big, undo some.
             </p>
           )}
           {firstShiny && secondShiny && (

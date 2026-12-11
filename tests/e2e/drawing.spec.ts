@@ -226,7 +226,7 @@ test('changes the colors of a Pokémon in both its pictures', async ({ page }) =
   // Red is lighter than blue, which only the front uses.
   await expect.poll(() => drawn(page, 'cat back', 16, 0)).toEqual(RED);
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
-  await expect(page.getByText('The game has little room')).toBeVisible();
+  await expect(page.getByText('Saving moves a picture that was redrawn')).toBeVisible();
   await slide(page, 'Color 2', 'Green', 31);
   await expect.poll(() => drawn(page, 'cat back', 16, 0)).toEqual([248, 255, 48, 255]);
   await expect(page.getByText('These images share a palette')).toBeHidden();

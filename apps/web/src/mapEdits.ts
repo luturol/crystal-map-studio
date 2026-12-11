@@ -52,6 +52,8 @@ export interface Edits {
   readonly trainerPictures: ReadonlyMap<string, TrainerPicture>;
   /** Saved only if a class of trainer has them. */
   readonly newPictures: readonly NewPicture[];
+  /** The icons of species that were given another. */
+  readonly speciesIcons: ReadonlyMap<string, string>;
 }
 
 export interface TrainerPicture {
@@ -100,6 +102,7 @@ export const NO_EDITS: Edits = {
   trainerNames: new Map(),
   trainerPictures: new Map(),
   newPictures: [],
+  speciesIcons: new Map(),
 };
 
 export const allMaps = (project: Project): GameMap[] =>
@@ -143,6 +146,10 @@ export function withEdits(project: Project, edits: Edits): Project {
         palette: edits.characterPalettes.get(sprite.id) ?? sprite.palette,
       }),
     ),
+    species: project.species.map((one) => ({
+      ...one,
+      icon: edits.speciesIcons.get(one.id) ?? one.icon,
+    })),
     trainers: project.trainers.map((trainer) => ({
       ...trainer,
       ...edits.trainerPictures.get(trainer.id),
@@ -271,6 +278,20 @@ export const usedPictures = ({ newPictures, trainerPictures }: Edits): NewPictur
   const used = new Set(Array.from(trainerPictures.values(), ({ picture }) => picture));
   return newPictures.filter(({ picture }) => used.has(picture));
 };
+
+export function editSpeciesIcon(
+  edits: Edits,
+  project: Project,
+  id: string,
+  icon: string,
+): Edits {
+  const original = project.species.find((one) => one.id === id)?.icon;
+  if ((edits.speciesIcons.get(id) ?? original) === icon) return edits;
+  const speciesIcons = new Map(edits.speciesIcons);
+  if (original === icon) speciesIcons.delete(id);
+  else speciesIcons.set(id, icon);
+  return { ...edits, speciesIcons };
+}
 
 export function editTrainerName(
   edits: Edits,
@@ -436,6 +457,7 @@ export function findUnsaved(project: Project, edits: Edits): Unsaved {
   );
   for (const path of edits.images.keys()) if (!unused.has(path)) files.add(path);
   for (const { imagePath } of pictures) files.add(imagePath);
+  if (edits.speciesIcons.size > 0) files.add('data/pokemon/menu_icons.asm');
   if (edits.trainerNames.size > 0) files.add('data/trainers/class_names.asm');
   if (edits.trainerPictures.size > 0) {
     files.add('gfx/pics.asm');
@@ -471,7 +493,7 @@ export function findUnsaved(project: Project, edits: Edits): Unsaved {
 }
 
 export interface Place {
-  readonly kind: 'map' | 'tileset' | 'asset' | 'character' | 'trainer';
+  readonly kind: 'map' | 'tileset' | 'asset' | 'character' | 'trainer' | 'pokemon';
   readonly id: string;
 }
 

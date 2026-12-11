@@ -92,6 +92,7 @@ export function App({
   const [assetPath, setAssetPath] = useState<string>();
   const [characterId, setCharacterId] = useState<string>();
   const [trainerId, setTrainerId] = useState<string>();
+  const [pokemonFolder, setPokemonFolder] = useState<string>();
   const sourceAssets = useAssets(files, source);
 
   const edits = useMapEdits(source);
@@ -141,6 +142,7 @@ export function App({
       setAssetPath(undefined);
       setCharacterId(undefined);
       setTrainerId(undefined);
+      setPokemonFolder(undefined);
     });
   };
   const closeNow = () => {
@@ -176,7 +178,9 @@ export function App({
           ? { id: characterId, select: setCharacterId }
           : workspace.id === 'trainers'
             ? { id: trainerId, select: setTrainerId }
-            : { id: tilesetId, select: setTilesetId };
+            : workspace.id === 'pokemon'
+              ? { id: pokemonFolder, select: setPokemonFolder }
+              : { id: tilesetId, select: setTilesetId };
   const mapCount = project?.mapGroups.flatMap(({ maps }) => maps).length;
 
   /** Undoes or redoes, showing the map where it happens. */
@@ -184,6 +188,11 @@ export function App({
     const place = type === 'undo' ? edits.undoPlace : edits.redoPlace;
     if (!place || !project) return;
     edits.dispatch({ type });
+    if (place.kind === 'pokemon') {
+      setWorkspaceId('pokemon');
+      setPokemonFolder(place.id);
+      return;
+    }
     if (place.kind === 'trainer') {
       setWorkspaceId('trainers');
       setTrainerId(place.id);
@@ -405,6 +414,8 @@ export function App({
             asset={asset}
             characterId={characterId}
             onSelectCharacter={setCharacterId}
+            pokemonFolder={pokemonFolder}
+            onSelectPokemon={setPokemonFolder}
             trainerId={trainerId}
             onSelectTrainer={setTrainerId}
             onOpenAsset={(path) => {

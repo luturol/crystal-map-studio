@@ -233,6 +233,17 @@ Durations and repeats were confirmed by timing them in an emulator.
 | Battles show the rival's own name for `RIVAL1` and `RIVAL2`                                                                                                                                               | `PlaceEnemysName`, `home/text.asm`                               |
 | The picture is 7×7 tiles, at column 12 of the top row                                                                                                                                                     | `hlcoord 12, 0` in `engine/battle/core.asm`; seen in an emulator |
 
+## Answered in CMS 2.6
+
+| Fact                                                                                                                                                 | Source                                                                      |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| A front picture's frames can have as many different tiles besides those of the first as the first has: 25, 36 or 49. With more, the Pokémon vanishes | `GetAnimatedEnemyFrontpic`, `engine/gfx/load_pics.asm`; seen in an emulator |
+| How many different tiles there are                                                                                                                   | `tools/pokemon_animation_graphics.c`                                        |
+| Sections "Pics 20" to "Pics 24" are empty upstream, and the rest of their banks leave about 10000, 2400, 2700, 2500 and 100 bytes                    | `layout.link`; linker map                                                   |
+| Pictures keep at most 0.87 of their size when compressed, so room is estimated with 0.9                                                              | 620 pictures, built                                                         |
+| In battle, front pictures are in a box of 7×7 tiles at column 12, at the bottom, and one tile in if smaller. Back pictures are at column 2, row 6    | `PadFrontpic`, `engine/battle/core.asm`; seen in an emulator                |
+| Each species has an icon, shared by many, which maps use too                                                                                         | `data/pokemon/menu_icons.asm`, `LoadOverworldMonIcon`                       |
+
 ## To research
 
 | Question                                                      | Before        |

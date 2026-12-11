@@ -4,7 +4,10 @@ import { join } from 'node:path';
 
 import { findAnimationProblem } from '@crystal-map-studio/animation';
 import {
+  countExtraTiles,
   describeImage,
+  maxExtraTiles,
+  readImages,
   findPaletteProblem,
   prepareImage,
 } from '@crystal-map-studio/assets';
@@ -173,6 +176,11 @@ describe.skipIf(!root)('a real pokecrystal checkout', () => {
       if (!animationPaths) continue;
       const picture = await files.read(path);
       const { width, height } = await describeImage(picture ?? new Uint8Array());
+      // The game's own pictures fit in the room there is for them.
+      const [image] = await readImages([picture ?? new Uint8Array()], 'color');
+      if (!image || countExtraTiles(image) > maxExtraTiles(width)) {
+        problems.push(`${path}: too many tiles`);
+      }
       for (const animation of Object.values(animationPaths)) {
         const bytes = await files.read(animation);
         const commands = bytes && readAnimation(AsmDocument.fromBytes(bytes));

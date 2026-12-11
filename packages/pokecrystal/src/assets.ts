@@ -9,6 +9,7 @@ import {
 } from './asmData';
 import type { ProjectFiles } from './files';
 import { followSpecialPalettes } from './palettes';
+import { pngPath } from './pictureSpace';
 import { readSpriteEntries, readTable } from './sprites';
 
 export const ASSET_CATEGORIES = [
@@ -48,10 +49,6 @@ const PALETTES = {
   roofs: 'gfx/tilesets/roofs.pal',
   tilesets: 'gfx/tilesets/bg_tiles.pal',
 } as const;
-
-/** The PNG that a built file is made from. */
-const pngPath = (path: string) =>
-  path.replace(/\.lz$/, '').replace(/(\.animated)?\.2bpp$/, '.png');
 
 const baseName = (path: string) => path.replace(/^.*\//, '').replace(/\.png$/, '');
 

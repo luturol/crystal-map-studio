@@ -1,5 +1,12 @@
-import { playAnimation } from '@crystal-map-studio/animation';
-import { encodePng, findPaletteProblem } from '@crystal-map-studio/assets';
+import { findAnimationProblem, playAnimation } from '@crystal-map-studio/animation';
+import {
+  countExtraTiles,
+  countFrames,
+  encodePng,
+  findPaletteProblem,
+  maxExtraTiles,
+  readImages,
+} from '@crystal-map-studio/assets';
 import {
   findEventProblems,
   findLinkProblems,
@@ -8,7 +15,9 @@ import {
   type Project,
 } from '@crystal-map-studio/core';
 import {
+  AsmDocument,
   planExport,
+  readAnimation,
   type Asset,
   type FileChange,
   type ProjectFiles,
@@ -115,6 +124,40 @@ export function findBlockers(project: Project, edits: Edits): string[] {
   ];
 }
 
+/** Whether the game has room for a Pokémon's frames, and those it shows exist. */
+async function findFrameProblems(
+  files: ProjectFiles,
+  edits: Edits,
+  path: string,
+  animations: readonly string[],
+  redrawn: Uint8Array | undefined,
+): Promise<string[]> {
+  const png = redrawn ?? (await files.read(path));
+  if (!png) return [];
+  const image = knownImage(png) ?? (await readImages([png], 'color').catch(() => []))[0];
+  if (!image) return [];
+  const problems: string[] = [];
+  const extra = countExtraTiles(image);
+  const most = maxExtraTiles(image.width);
+  if (redrawn && extra > most) {
+    problems.push(
+      `${path}: ${extra} tiles differ from frame 0, but the game has room for ${most}.`,
+    );
+  }
+  for (const animation of animations) {
+    const bytes = await files.read(animation);
+    const commands =
+      edits.animations.get(animation)?.current ??
+      (bytes && readAnimation(AsmDocument.fromBytes(bytes)));
+    const problem = commands && findAnimationProblem(commands, countFrames(image));
+    // That it never ends is found on its own.
+    if (problem !== undefined && playAnimation(commands ?? [])) {
+      problems.push(`${animation}: ${problem}`);
+    }
+  }
+  return problems;
+}
+
 /** What would stop the build because replaced images no longer suit others. */
 export async function findImageBlockers(
   files: ProjectFiles,
@@ -137,7 +180,16 @@ export async function findImageBlockers(
       return findPaletteProblem(images);
     }),
   );
-  return problems.filter((problem) => problem !== undefined);
+  const animated = await Promise.all(
+    assets.map(async ({ path, animationPaths }) => {
+      if (!animationPaths) return [];
+      const image = edits.images.get(path)?.current;
+      const animations = Object.values(animationPaths);
+      if (!image && !animations.some((one) => edits.animations.has(one))) return [];
+      return findFrameProblems(files, edits, path, animations, image);
+    }),
+  );
+  return [...problems.filter((problem) => problem !== undefined), ...animated.flat()];
 }
 
 const same = (a: Uint8Array | undefined, b: Uint8Array | undefined) =>

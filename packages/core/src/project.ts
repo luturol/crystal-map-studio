@@ -73,6 +73,22 @@ export interface Tileset {
   readonly paletteMapPath: string | undefined;
 }
 
+export interface Species {
+  /** E.g. `CHIKORITA`. */
+  readonly id: string;
+  /** Counted from 1. */
+  readonly number: number;
+  /** E.g. `ICON_ODDISH`. */
+  readonly icon: string;
+}
+
+/** What Pokémon look like in the party, and on maps. */
+export interface Icon {
+  readonly id: string;
+  /** Absent if it could not be found. */
+  readonly imagePath: string | undefined;
+}
+
 export interface Project {
   readonly name: string;
   /** Bytes the game has for a map's blocks and its surroundings. */
@@ -83,6 +99,8 @@ export interface Project {
   readonly sprites: readonly CharacterSprite[];
   /** How many sprites the game reads from each group's list. */
   readonly maxOutdoorSprites: number;
+  readonly species: readonly Species[];
+  readonly icons: readonly Icon[];
   readonly trainers: readonly TrainerClass[];
   /** What the game's font has. Empty if that is not known. */
   readonly glyphs: readonly string[];

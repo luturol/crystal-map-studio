@@ -14,3 +14,10 @@ export {
   type IndexedImage,
   type RgbaImage,
 } from './png';
+export {
+  addFrame,
+  countExtraTiles,
+  countFrames,
+  maxExtraTiles,
+  removeFrame,
+} from './frames';

@@ -1,6 +1,6 @@
 # Agent instructions
 
-Current phase: **CMS 2.5 (trainer battle sprite studio)**. Update this line when a
+Current phase: **CMS 2.6 (Pokémon sprite and animation studio)**. Update this line when a
 phase is approved.
 
 ## Scope

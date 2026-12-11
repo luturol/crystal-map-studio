@@ -3,6 +3,12 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import {
+  addFrame,
+  encodePng,
+  readImages,
+  type IndexedImage,
+} from '@crystal-map-studio/assets';
+import {
   addEvent,
   addWarp,
   changeWarp,
@@ -328,6 +334,70 @@ describe('planExport', () => {
       expect(paths(changes)).toEqual(['data/sprites/sprites.asm']);
       expect(text(changes, 'data/sprites/sprites.asm')).toContain(
         'BallSpriteGFX, 4, STILL_SPRITE, PAL_OW_BLUE',
+      );
+    });
+  });
+
+  describe('with Pokémon', () => {
+    const FRONT = 'gfx/pokemon/cat/front.png';
+    const front = async (edit: (image: IndexedImage) => IndexedImage) => {
+      const [image] = await readImages(
+        [new Uint8Array(readFileSync(join(FIXTURE, FRONT)))],
+        'color',
+      );
+      if (!image) throw new Error('No image');
+      return new Map([[FRONT, await encodePng(edit(image))]]);
+    };
+
+    it('moves a picture that was redrawn to where there is room', async () => {
+      const changes = await plan((project) => project, {
+        binaries: await front((image) => addFrame(image, 1)),
+      });
+      expect(paths(changes)).toEqual(['gfx/pics.asm', FRONT]);
+      const line = 'CatFrontpic: INCBIN "gfx/pokemon/cat/front.animated.2bpp.lz"\n';
+      expect(text(changes, 'gfx/pics.asm')).toBe(
+        source('gfx/pics.asm')
+          .replace(line, '')
+          .replace('"Pics 20", ROMX\n', `"Pics 20", ROMX\n\n${line}`),
+      );
+    });
+
+    it('leaves it there the next time', async () => {
+      const moved = source('gfx/pics.asm').replace(
+        /(CatFrontpic.*\n)([^]*"Pics 20", ROMX\n)/,
+        '$2\n$1',
+      );
+      const changes = await plan(
+        (project) => project,
+        { binaries: await front((image) => addFrame(image, 1)) },
+        { 'gfx/pics.asm': moved },
+      );
+      expect(paths(changes)).toEqual([FRONT]);
+    });
+
+    it('leaves a picture whose colors alone changed', async () => {
+      const changes = await plan((project) => project, {
+        binaries: await front((image) => ({
+          ...image,
+          palette: [
+            [255, 255, 255],
+            [248, 200, 0],
+            [0, 0, 248],
+            [0, 0, 0],
+          ],
+        })),
+      });
+      expect(paths(changes)).toEqual([FRONT]);
+    });
+
+    it('changes an icon', async () => {
+      const changes = await plan((project) => ({
+        ...project,
+        species: project.species.map((one) => ({ ...one, icon: 'ICON_MOUSE' })),
+      }));
+      expect(paths(changes)).toEqual(['data/pokemon/menu_icons.asm']);
+      expect(text(changes, 'data/pokemon/menu_icons.asm')).toBe(
+        source('data/pokemon/menu_icons.asm').replace('ICON_NULL', 'ICON_MOUSE'),
       );
     });
   });

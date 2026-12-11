@@ -31,9 +31,13 @@ const MAX_BYTE = 255;
 type Commands = readonly AnimationCommand[];
 
 /** `null` if a file is missing or not understood, and `undefined` until that is known. */
-function useAnimation(files: ProjectFiles, path: string): Commands | null | undefined {
+export function useAnimation(
+  files: ProjectFiles,
+  path: string | undefined,
+): Commands | null | undefined {
   const [found, setFound] = useState<{ path: string; commands: Commands | null }>();
   useEffect(() => {
+    if (path === undefined) return;
     let current = true;
     const load = async () => {
       const bytes = await files.read(path);
@@ -51,7 +55,7 @@ function useAnimation(files: ProjectFiles, path: string): Commands | null | unde
       current = false;
     };
   }, [files, path]);
-  return found?.path === path ? found.commands : undefined;
+  return found && found.path === path ? found.commands : undefined;
 }
 
 interface NumberFieldProps {
@@ -159,6 +163,8 @@ export interface TimelineProps extends Omit<
   readonly paths: { readonly entrance: string; readonly idle: string };
   readonly files: ProjectFiles;
   readonly edited: ReadonlyMap<string, { readonly current: Commands }>;
+  /** Tells which frame the preview shows. */
+  readonly onFrame?: (frame: number) => void;
   readonly onEdit: (
     path: string,
     original: Commands,
@@ -167,7 +173,14 @@ export interface TimelineProps extends Omit<
 }
 
 /** Plays and edits a Pokémon's animations. */
-export function Timeline({ paths, files, edited, onEdit, ...look }: TimelineProps) {
+export function Timeline({
+  paths,
+  files,
+  edited,
+  onFrame,
+  onEdit,
+  ...look
+}: TimelineProps) {
   const [kind, setKind] = useState<Kind>('entrance');
   const [selectedIndex, setSelected] = useState<number>();
   const [playing, setPlaying] = useState<number>();
@@ -229,7 +242,10 @@ export function Timeline({ paths, files, edited, onEdit, ...look }: TimelineProp
           name={`${kind} animation`}
           steps={steps}
           scale={2}
-          onStep={setPlaying}
+          onStep={(current) => {
+            setPlaying(current);
+            onFrame?.(steps.find((one) => one.command === current)?.frame ?? 0);
+          }}
         />
       </div>
       <div className="timeline-steps">

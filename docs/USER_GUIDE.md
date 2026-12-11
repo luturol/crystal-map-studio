@@ -97,9 +97,10 @@ Characters and icons show how they move beside the drawing. The game decides the
 
 ### If a picture does not fit
 
-The game has almost no room left for pictures of Pokémon and trainers. If building says that
-a section such as "Pics 16" grew too big, find the picture's line in `gfx/pics.asm`, and move
-it below `SECTION "Pics 20", ROMX`, which is empty.
+The game compresses the pictures of Pokémon and trainers into banks that are full. When you
+save one that was redrawn, its line in `gfx/pics.asm` moves to a section with room, which
+fits about 20. If building then says that a section grew too big, there is no room left for
+so many.
 
 ## Characters
 
@@ -129,6 +130,18 @@ The **Trainers** tab shows each class of trainer as a battle with it begins.
 A picture that no class has any more is taken out of the game when you save, but its PNG
 stays in the project's folder. New pictures go to the section "Pics 20" of `gfx/pics.asm`,
 which has room for about a dozen. Creating classes is not possible yet.
+
+## Pokémon
+
+The **Pokémon** tab shows each one where battles do, with its frames, colors, icon and
+animations.
+
+- **Draw front** and **Draw back** open its pictures.
+- **Add a copy of frame** adds one to the end. Draw on it, and then choose it in the
+  timeline. Removing a frame corrects the animations.
+- The game has room for only so many tiles that differ from the first frame. The count is
+  below the frames.
+- The icon is what the party shows, and maps. Drawing on it changes every Pokémon with it.
 
 ## Save and build
 

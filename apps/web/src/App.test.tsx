@@ -47,15 +47,6 @@ describe('App', () => {
     }
   });
 
-  it('says when an unavailable workspace is planned', async () => {
-    render(<App chooseFolder={() => Promise.resolve(projectFolder())} />);
-    await openProject();
-    await userEvent.click(screen.getByRole('tab', { name: 'Pokémon' }));
-    expect(screen.getByRole('tabpanel', { name: 'Pokémon' }).textContent).toContain(
-      'Planned for CMS 2.6',
-    );
-  });
-
   it('toggles a panel from the keyboard, but not while typing', () => {
     render(
       <>

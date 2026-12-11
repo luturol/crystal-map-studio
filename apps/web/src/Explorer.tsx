@@ -4,6 +4,7 @@ import { Tree, type TreeNode } from '@crystal-map-studio/ui';
 import { useState } from 'react';
 
 import { ASSET_LABELS } from './Assets';
+import { isPokemonEdited, listPokemon } from './pokemon';
 import { readable } from './format';
 import { type Edits, type Unsaved } from './mapEdits';
 import type { WorkspaceId } from './workspaces';
@@ -14,12 +15,13 @@ const TREE_LABELS = {
   assets: 'Images',
   characters: 'Characters',
   trainers: 'Trainers',
+  pokemon: 'Pokémon',
 } as const;
 
 function buildNodes(
   project: Project,
   assets: readonly Asset[],
-  kind: 'maps' | 'tilesets' | 'assets' | 'characters' | 'trainers',
+  kind: 'maps' | 'tilesets' | 'assets' | 'characters' | 'trainers' | 'pokemon',
   query: string,
   modified: Unsaved,
   edits: Edits,
@@ -36,6 +38,15 @@ function buildNodes(
         ...([metatilesPath, collisionPath, paletteMapPath].some(
           (path) => path !== undefined && modified.files.has(path),
         ) && { note: 'edited' }),
+      }));
+  }
+  if (kind === 'pokemon') {
+    return listPokemon(assets)
+      .filter(({ name, species }) => matches(name, species ?? ''))
+      .map((one) => ({
+        id: one.folder,
+        label: one.name,
+        ...(isPokemonEdited(one, edits) && { note: 'edited' }),
       }));
   }
   if (kind === 'trainers') {
@@ -135,9 +146,6 @@ export function Explorer({
   const [filter, setFilter] = useState('');
 
   if (!project) return <p>No project open.</p>;
-  if (workspaceId === 'pokemon') {
-    return <p>Nothing to list for this workspace yet.</p>;
-  }
   const query = filter.trim().toLowerCase();
   const nodes = buildNodes(project, assets, workspaceId, query, modified, edits);
   return (

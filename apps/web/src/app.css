@@ -426,10 +426,6 @@
   font-weight: 600;
 }
 
-.screen-phase {
-  color: var(--muted);
-}
-
 .shell-status {
   display: flex;
   justify-content: space-between;
@@ -1028,4 +1024,48 @@
 
 .trainer-actions .cms-link {
   align-self: center;
+}
+
+.placed {
+  position: absolute;
+}
+
+.battle-screen .placed .frame {
+  position: static;
+}
+
+.frame-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  padding: 2px;
+  margin: 0;
+  list-style: none;
+}
+
+.frame-list button {
+  display: grid;
+  gap: var(--space-1);
+  justify-items: center;
+  padding: var(--space-1);
+  border: 1px solid var(--line-strong);
+}
+
+.frame-list [aria-pressed='true'] {
+  outline: 2px solid var(--accent);
+}
+
+.pokemon-colors {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: var(--space-2);
+}
+
+.icon-fields {
+  display: flex;
+  gap: var(--space-3);
+}
+
+.icon-fields .gallery-list {
+  width: 120px;
 }

@@ -29,9 +29,9 @@ ROM and see the result in an emulator.
 | CMS 2.2     | Pixel art and palette editor          | Complete          |
 | CMS 2.3     | Sprite animation engine and timeline  | Complete          |
 | CMS 2.4     | Character and overworld sprite studio | Complete          |
-| CMS 2.5     | Trainer battle sprite studio          | Awaiting approval |
-| CMS 2.6     | Pokémon sprite and animation studio   | Next              |
-| CMS 2.7     | Custom visual variants                | Planned           |
+| CMS 2.5     | Trainer battle sprite studio          | Complete          |
+| CMS 2.6     | Pokémon sprite and animation studio   | Awaiting approval |
+| CMS 2.7     | Custom visual variants                | Next              |
 | CMS 2.8     | Integrated content creation workflow  | Planned           |
 | **CMS 3.0** | Complete content creation suite       | Planned           |
 

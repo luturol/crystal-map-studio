@@ -8,6 +8,8 @@ import type {
 import { useState } from 'react';
 
 import { TilesetStudio } from './TilesetStudio';
+import { listPokemon } from './pokemon';
+import { PokemonStudio } from './PokemonStudio';
 import { TrainerStudio } from './TrainerStudio';
 import { CharacterStudio } from './CharacterStudio';
 import { AssetGallery } from './Assets';
@@ -32,6 +34,8 @@ export interface StageProps {
   readonly asset: Asset | undefined;
   readonly characterId: string | undefined;
   readonly onSelectCharacter: (id: string | undefined) => void;
+  readonly pokemonFolder: string | undefined;
+  readonly onSelectPokemon: (folder: string | undefined) => void;
   readonly trainerId: string | undefined;
   readonly onSelectTrainer: (id: string | undefined) => void;
   readonly onOpenAsset: (path: string | undefined) => void;
@@ -88,19 +92,10 @@ function StageContent({
       </>
     );
   }
-  if (workspace.id === 'maps' || workspace.id === 'tilesets') {
-    return (
-      <>
-        <h2>{workspace.label}</h2>
-        <p>Choose one from the project explorer to see its details.</p>
-      </>
-    );
-  }
   return (
     <>
       <h2>{workspace.label}</h2>
-      <p>{workspace.summary}</p>
-      <p className="screen-phase">Not available yet. Planned for {workspace.phase}.</p>
+      <p>Choose one from the project explorer to see its details.</p>
     </>
   );
 }
@@ -118,6 +113,8 @@ export function Stage(props: StageProps) {
     ready && project && workspace.id === 'characters' ? props.files : undefined;
   const trainers =
     ready && project && workspace.id === 'trainers' ? props.files : undefined;
+  const pokemonFiles =
+    ready && project && workspace.id === 'pokemon' ? props.files : undefined;
   const closeAsset = () => {
     if (props.asset) setAssetCategory(props.asset.category);
     props.onOpenAsset(undefined);
@@ -125,7 +122,9 @@ export function Stage(props: StageProps) {
   return (
     <div
       className={
-        drawn || studio || gallery || characters || trainers ? 'stage stage-map' : 'stage'
+        drawn || studio || gallery || characters || trainers || pokemonFiles
+          ? 'stage stage-map'
+          : 'stage'
       }
       id="workspace"
       role="tabpanel"
@@ -190,6 +189,18 @@ export function Stage(props: StageProps) {
           onSelect={props.onSelectTrainer}
           onOpenAsset={props.onOpenAsset}
           onOpenMap={props.onOpenMap}
+        />
+      ) : ready && project && edits.source && pokemonFiles ? (
+        <PokemonStudio
+          project={project}
+          source={edits.source}
+          files={pokemonFiles}
+          assets={props.assets}
+          pokemon={listPokemon(props.assets)}
+          edits={edits}
+          selectedFolder={props.pokemonFolder}
+          onSelect={props.onSelectPokemon}
+          onOpenAsset={props.onOpenAsset}
         />
       ) : ready && project && gallery ? (
         props.asset ? (
