@@ -38,6 +38,8 @@ export interface Asset {
   readonly animationPaths?: { readonly entrance: string; readonly idle: string };
   /** The palette that a character has unless told otherwise, e.g. `PAL_OW_RED`. */
   readonly palette?: string;
+  /** In the project's library, apart from the game. */
+  readonly isLibrary?: boolean;
   /** What the project calls the things that use it, e.g. `SPRITE_LASS`. */
   readonly users: readonly string[];
   /** The maps that show it, by id. */

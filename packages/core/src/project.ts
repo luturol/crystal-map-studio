@@ -1,4 +1,5 @@
 import type { CharacterSprite } from './characters';
+import type { LibraryItem } from './library';
 import type { TrainerClass } from './trainers';
 import type { Links, ScriptedWarp } from './links';
 
@@ -117,6 +118,8 @@ export interface Project {
   readonly icons: readonly Icon[];
   /** Absent if there is a list of them that was not understood. */
   readonly variants: readonly PokemonVariant[] | undefined;
+  /** Absent if there is a list of it that was not understood. */
+  readonly library: readonly LibraryItem[] | undefined;
   readonly trainers: readonly TrainerClass[];
   /** What the game's font has. Empty if that is not known. */
   readonly glyphs: readonly string[];

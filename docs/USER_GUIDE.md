@@ -171,6 +171,25 @@ but leaves its files there.
 - **Edits not saved**, at the bottom, lists what you edited and leads to each.
 - **Help**, **Build and test the game…** says how to make the game after saving.
 
+## Library
+
+The **Library** tab keeps pictures that belong to nothing in the game yet, such as the
+artwork of a new Pokémon. They are in the project's `library` folder, which building
+ignores, so nothing of the game changes until you use them.
+
+1. Choose **New picture…**, a name, a folder and a kind. Start blank, from a PNG, or from a
+   copy of an image of the project. Its size and colors are checked.
+2. Draw and animate it as any other image. Fronts of Pokémon have their own animations.
+3. Rename, duplicate or delete it. Deleting takes it off the list, but leaves its files.
+4. Use it when you want to:
+   - a character becomes a new character;
+   - a trainer becomes the picture of a class;
+   - a front, with a back if you choose one, becomes a look of a Pokémon. Several can be
+     made for one species, and none replaces it until you choose **Use** there.
+
+Icons and other pictures can be drawn and exported, but the game has no place to put them
+yet. Registering a new species is not possible: see the roadmap.
+
 ## Save and build
 
 1. Choose **File → Save changes…** (⌘S or Ctrl+S) and look over the changes.

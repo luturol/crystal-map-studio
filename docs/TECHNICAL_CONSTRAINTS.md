@@ -252,6 +252,14 @@ Durations and repeats were confirmed by timing them in an emulator.
 | Its graphics, blocks and collision can be in any bank, but its palettes have to be in that of `LoadMapPals`, and its animation in that of the others | `tileset` macro; built                                                                                 |
 | A tileset's name decides more: special palettes, roofs, and being a Pokémon Center. A copy is added wherever the original is compared with           | `LoadSpecialMapPalette`, `LoadTilesetGFX`, `engine/overworld/warp_connection.asm`; seen in an emulator |
 
+## Answered in CMS 2.9
+
+| Fact                                                                                                                                                 | Source                                                                                |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| Sizes of a kind of picture: characters 16 wide with 6, 3 or 1 frames of 16; icons 16 × 32; trainers 56 × 56; backs 48 × 48; fronts 40, 48 or 56 wide | `data/sprites/sprites.asm`, `gfx/icons`, `gfx/trainers`, `gfx/pokemon`, `PadFrontpic` |
+| A species keeps one size of front, in its base data, so a look must have the same                                                                    | `wBasePicSize`, `PokeAnim_GetFrontpicDims`                                            |
+| Files outside the folders that the build lists, such as `library`, are not built                                                                     | `Makefile`, `tools/scan_includes`; built                                              |
+
 ## To research
 
 | Question                                                | Before       |

@@ -17,6 +17,8 @@ import {
 import {
   AsmDocument,
   lookFiles,
+  LIBRARY_PATH,
+  writeLibrary,
   planExport,
   readAnimation,
   VARIANTS_PATH,
@@ -72,6 +74,14 @@ export async function planSave(
     return known ? encodePng(known) : png;
   };
   const variantFiles: [string, Uint8Array][] = [];
+  const libraryEdits =
+    edits.newLibraryItems.length +
+    edits.libraryNames.size +
+    edits.removedLibraryItems.length;
+  const library = withEdits(project, edits).library;
+  // A list that was not understood is not to be lost.
+  if (libraryEdits > 0 && library)
+    variantFiles.push([LIBRARY_PATH, writeLibrary(library)]);
   if (edits.newVariants.length + edits.removedVariants.length > 0) {
     const list = withEdits(project, edits).variants;
     // A list that was not understood is not to be lost.
@@ -91,7 +101,15 @@ export async function planSave(
   return planExport(files, {
     before: project,
     after: withEdits(project, edits),
-    newFiles: new Map(edits.newTilesets.flatMap((one) => [...one.files])),
+    newFiles: new Map([
+      ...edits.newTilesets.flatMap((one) => [...one.files]),
+      // Their images may have been drawn on since, which is in `images`.
+      ...(await Promise.all(
+        edits.newLibraryItems.flatMap(({ files: added }) =>
+          [...added].map(async ([path, bytes]) => [path, await encoded(bytes)] as const),
+        ),
+      )),
+    ]),
     newMapIds: new Set(edits.newMaps.map(({ map }) => map.id)),
     binaries: new Map([
       ...Array.from(edits.documents)

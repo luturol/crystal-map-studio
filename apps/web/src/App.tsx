@@ -1,4 +1,10 @@
-import { createArtworkLoader, parseNumber } from '@crystal-map-studio/pokecrystal';
+import {
+  createArtworkLoader,
+  libraryAsset,
+  parseNumber,
+} from '@crystal-map-studio/pokecrystal';
+
+const CHARACTER_PALETTES = 'gfx/overworld/npc_sprites.pal';
 import {
   ConfirmDialog,
   MenuBar,
@@ -98,14 +104,19 @@ export function App({
   const [characterId, setCharacterId] = useState<string>();
   const [trainerId, setTrainerId] = useState<string>();
   const [pokemonFolder, setPokemonFolder] = useState<string>();
+  const [libraryId, setLibraryId] = useState<string>();
   const sourceAssets = useAssets(files, source);
 
   const edits = useMapEdits(source);
-  const { project, documents, newMaps, newTilesets } = edits;
+  const { project, documents, newMaps, newTilesets, newLibraryItems } = edits;
   const { newCharacters, characterPalettes, newPictures, trainerPictures } = edits;
   const assets = useMemo(() => {
     const own = withCharacters(sourceAssets, newCharacters, characterPalettes);
-    const list = project ? withTilesets(own, newTilesets, project) : own;
+    const withLibrary = [
+      ...own,
+      ...(project?.library ?? []).map((item) => libraryAsset(item, CHARACTER_PALETTES)),
+    ];
+    const list = project ? withTilesets(withLibrary, newTilesets, project) : withLibrary;
     if (!source || trainerPictures.size + newPictures.length === 0) return list;
     const { trainers } = withEdits(source, { ...NO_EDITS, trainerPictures });
     return withPictures(list, newPictures, trainers);
@@ -122,8 +133,12 @@ export function App({
   const filesWithNew = useMemo(
     () =>
       files &&
-      withTilesetFiles(withNewImages(files, newCharacters, newPictures), newTilesets),
-    [files, newCharacters, newPictures, newTilesets],
+      withTilesetFiles(
+        withNewImages(files, newCharacters, newPictures),
+        newTilesets,
+        newLibraryItems,
+      ),
+    [files, newCharacters, newPictures, newTilesets, newLibraryItems],
   );
   // A loader remembers what it read, so this is made only if there are other tilesets.
   const loader = useMemo(
@@ -168,6 +183,7 @@ export function App({
       setCharacterId(undefined);
       setTrainerId(undefined);
       setPokemonFolder(undefined);
+      setLibraryId(undefined);
     });
   };
   const closeNow = () => {
@@ -211,6 +227,11 @@ export function App({
   /** Shows what was edited. */
   const goTo = (place: Place) => {
     if (!project) return;
+    if (place.kind === 'library') {
+      setWorkspaceId('library');
+      setLibraryId(place.id);
+      return;
+    }
     if (place.kind === 'pokemon') {
       setWorkspaceId('pokemon');
       setPokemonFolder(place.id);
@@ -478,6 +499,12 @@ export function App({
             asset={asset}
             characterId={characterId}
             onSelectCharacter={setCharacterId}
+            libraryId={libraryId}
+            onSelectLibrary={setLibraryId}
+            onOpenPokemon={(folder) => {
+              setWorkspaceId('pokemon');
+              setPokemonFolder(folder);
+            }}
             pokemonFolder={pokemonFolder}
             onSelectPokemon={setPokemonFolder}
             trainerId={trainerId}

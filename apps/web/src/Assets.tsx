@@ -209,11 +209,12 @@ export function AssetGallery({
   onCategoryChange,
   onOpen,
 }: AssetGalleryProps) {
+  const own = assets.filter((asset) => !asset.isLibrary);
   const categories = ASSET_CATEGORIES.filter((category) =>
-    assets.some((asset) => asset.category === category),
+    own.some((asset) => asset.category === category),
   );
   const category = categories.includes(chosen) ? chosen : categories[0];
-  const shown = assets.filter((asset) => asset.category === category);
+  const shown = own.filter((asset) => asset.category === category);
   return (
     <div className="map-editor">
       <div className="map-toolbar">

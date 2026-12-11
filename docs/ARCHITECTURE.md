@@ -132,6 +132,12 @@ Drawing makes a new PNG with every stroke, so that it can be undone like anythin
 Those PNGs are not compressed until they are saved, and `imageEdits.ts` remembers what each
 holds, so that none is decoded twice. Pictures that share a palette are recolored together.
 
+## Library
+
+Pictures that belong to nothing yet are in the project's `library` folder, listed in
+`library/library.json`. `packages/pokecrystal` turns each into an `Asset`, so that the
+same editors draw and animate them. Using one copies it to where the game wants it.
+
 ## Looks
 
 Other looks of Pokémon are files in the project's `variants` folder, and a list of them in

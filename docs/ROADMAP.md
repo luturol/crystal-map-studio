@@ -23,24 +23,24 @@ ROM and see the result in an emulator.
 
 ## Milestone 2: Content creation suite
 
-| Phase       | Scope                                     | Status   |
-| ----------- | ----------------------------------------- | -------- |
-| CMS 2.1     | Asset management infrastructure           | Complete |
-| CMS 2.2     | Pixel art and palette editor              | Complete |
-| CMS 2.3     | Sprite animation engine and timeline      | Complete |
-| CMS 2.4     | Character and overworld sprite studio     | Complete |
-| CMS 2.5     | Trainer battle sprite studio              | Complete |
-| CMS 2.6     | Pokémon sprite and animation studio       | Complete |
-| CMS 2.7     | Custom visual variants                    | Complete |
-| CMS 2.8     | Integrated content creation workflow      | Complete |
-| CMS 2.9     | Sprite library and blank canvas           | Proposed |
-| CMS 2.10    | Frames, sprite sheets and tile animations | Proposed |
-| **CMS 3.0** | Complete content creation suite           | Planned  |
+| Phase       | Scope                                     | Status            |
+| ----------- | ----------------------------------------- | ----------------- |
+| CMS 2.1     | Asset management infrastructure           | Complete          |
+| CMS 2.2     | Pixel art and palette editor              | Complete          |
+| CMS 2.3     | Sprite animation engine and timeline      | Complete          |
+| CMS 2.4     | Character and overworld sprite studio     | Complete          |
+| CMS 2.5     | Trainer battle sprite studio              | Complete          |
+| CMS 2.6     | Pokémon sprite and animation studio       | Complete          |
+| CMS 2.7     | Custom visual variants                    | Complete          |
+| CMS 2.8     | Integrated content creation workflow      | Complete          |
+| CMS 2.9     | Sprite library and blank canvas           | Awaiting approval |
+| CMS 2.10    | Frames, sprite sheets and tile animations | Next              |
+| **CMS 3.0** | Complete content creation suite           | Planned           |
 
 Done when you can also create a custom tileset, map, characters, Pokémon graphics and
 animations, place them, validate, export, build and see them in an emulator.
 
-### Proposed: CMS 2.9, sprite library
+### CMS 2.9, sprite library
 
 Graphics that belong to nothing yet, kept in the project's own `library` folder with a list
 in `library/library.json`, as looks are (2.7). Building ignores them.
@@ -56,7 +56,7 @@ in `library/library.json`, as looks are (2.7). Building ignores them.
 - Several looks of one species can exist at once. Choosing which the game has stays a
   separate step, since standard pokecrystal shows one look for each species.
 
-### Proposed: CMS 2.10, frames, sheets and tile animations
+### Next: CMS 2.10, frames, sheets and tile animations
 
 - Reorder and duplicate any frame, for library items and Pokémon fronts.
 - Export and import sprite sheets in the game's layout, with each frame's duration.

@@ -12,6 +12,7 @@ import {
   type Color,
   type EventLimits,
   type GameMap,
+  type LibraryItem,
   type MapGroup,
   type PokemonVariant,
   type LinkChanges,
@@ -22,6 +23,7 @@ import {
 } from '@crystal-map-studio/core';
 import {
   isSameVariant,
+  LIBRARY_PATH,
   VARIANTS_PATH,
   type Look,
   type NewTileset,
@@ -71,6 +73,17 @@ export interface Edits {
   readonly speciesIcons: ReadonlyMap<string, string>;
   readonly newVariants: readonly NewVariant[];
   readonly removedVariants: readonly PokemonVariant[];
+  readonly newLibraryItems: readonly NewLibraryItem[];
+  /** New names and folders, by item. */
+  readonly libraryNames: ReadonlyMap<string, Pick<LibraryItem, 'name' | 'folder'>>;
+  /** Those taken off the list, by id. Their files stay. */
+  readonly removedLibraryItems: readonly string[];
+}
+
+export interface NewLibraryItem {
+  readonly item: LibraryItem;
+  /** What its files begin with, by path. */
+  readonly files: ReadonlyMap<string, Uint8Array>;
 }
 
 export interface NewVariant extends PokemonVariant {
@@ -128,6 +141,9 @@ export const NO_EDITS: Edits = {
   speciesIcons: new Map(),
   newVariants: [],
   removedVariants: [],
+  newLibraryItems: [],
+  libraryNames: new Map(),
+  removedLibraryItems: [],
 };
 
 export const allMaps = (project: Project): GameMap[] =>
@@ -177,6 +193,11 @@ export function withEdits(project: Project, edits: Edits): Project {
         palette: edits.characterPalettes.get(sprite.id) ?? sprite.palette,
       }),
     ),
+    library:
+      project.library &&
+      [...project.library, ...edits.newLibraryItems.map(({ item }) => item)]
+        .filter(({ id }) => !edits.removedLibraryItems.includes(id))
+        .map((item) => ({ ...item, ...edits.libraryNames.get(item.id) })),
     variants: project.variants && [
       ...project.variants.filter(
         (one) => !edits.removedVariants.some((removed) => isSameVariant(one, removed)),
@@ -318,6 +339,52 @@ export const usedPictures = ({ newPictures, trainerPictures }: Edits): NewPictur
   const used = new Set(Array.from(trainerPictures.values(), ({ picture }) => picture));
   return newPictures.filter(({ picture }) => used.has(picture));
 };
+
+export const addLibraryItem = (edits: Edits, added: NewLibraryItem): Edits => ({
+  ...edits,
+  newLibraryItems: [...edits.newLibraryItems, added],
+});
+
+export function renameLibraryItem(
+  edits: Edits,
+  project: Project,
+  id: string,
+  names: Pick<LibraryItem, 'name' | 'folder'>,
+): Edits {
+  const before = withEdits(project, edits).library?.find((item) => item.id === id);
+  if (!before || (before.name === names.name && before.folder === names.folder)) {
+    return edits;
+  }
+  const libraryNames = new Map(edits.libraryNames);
+  const original = project.library?.find((item) => item.id === id);
+  if (original?.name === names.name && original.folder === names.folder) {
+    libraryNames.delete(id);
+  } else libraryNames.set(id, names);
+  return { ...edits, libraryNames };
+}
+
+/** Takes an item off the list. One that was never saved is forgotten. */
+export function removeLibraryItem(edits: Edits, id: string): Edits {
+  const added = edits.newLibraryItems.find(({ item }) => item.id === id);
+  const libraryNames = new Map(edits.libraryNames);
+  libraryNames.delete(id);
+  if (!added) {
+    return {
+      ...edits,
+      libraryNames,
+      removedLibraryItems: [...edits.removedLibraryItems, id],
+    };
+  }
+  const paths = new Set(added.files.keys());
+  const animations = new Map([...edits.animations].filter(([path]) => !paths.has(path)));
+  return {
+    ...edits,
+    libraryNames,
+    animations,
+    images: new Map([...edits.images].filter(([path]) => !paths.has(path))),
+    newLibraryItems: edits.newLibraryItems.filter((one) => one !== added),
+  };
+}
 
 export const addVariant = (edits: Edits, variant: NewVariant): Edits => ({
   ...edits,
@@ -574,6 +641,14 @@ export function findUnsaved(project: Project, edits: Edits): Unsaved {
   );
   for (const path of edits.images.keys()) if (!unused.has(path)) files.add(path);
   for (const { imagePath } of pictures) files.add(imagePath);
+  const libraryEdits =
+    edits.newLibraryItems.length +
+    edits.libraryNames.size +
+    edits.removedLibraryItems.length;
+  if (libraryEdits > 0) files.add(LIBRARY_PATH);
+  for (const { files: added } of edits.newLibraryItems) {
+    for (const path of added.keys()) files.add(path);
+  }
   if (edits.newVariants.length + edits.removedVariants.length > 0) {
     files.add(VARIANTS_PATH);
   }
@@ -613,7 +688,8 @@ export function findUnsaved(project: Project, edits: Edits): Unsaved {
 }
 
 export interface Place {
-  readonly kind: 'map' | 'tileset' | 'asset' | 'character' | 'trainer' | 'pokemon';
+  readonly kind:
+    'map' | 'tileset' | 'asset' | 'character' | 'trainer' | 'pokemon' | 'library';
   readonly id: string;
 }
 

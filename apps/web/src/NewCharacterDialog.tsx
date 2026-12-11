@@ -28,6 +28,8 @@ export interface NewCharacterDialogProps {
   readonly basedOn: CharacterSprite | undefined;
   /** Every sprite's name, with those that are not characters. */
   readonly taken: readonly string[];
+  /** The picture to give it, in place of a copy. */
+  readonly image?: () => Promise<Uint8Array>;
   readonly onCreate: (character: NewCharacter) => void;
   readonly onCancel: () => void;
 }
@@ -39,6 +41,7 @@ export function NewCharacterDialog({
   edits,
   basedOn,
   taken,
+  image: given,
   onCreate,
   onCancel,
 }: NewCharacterDialogProps) {
@@ -63,14 +66,25 @@ export function NewCharacterDialog({
       if (width !== WIDTH) {
         throw new Error(`${model.id} is drawn in a special way, so it cannot be copied.`);
       }
-      const image = file
-        ? await prepareImage(new Uint8Array(await file.arrayBuffer()), {
-            width,
-            height,
-            colors: 'gray',
-          })
-        : new Uint8Array(original);
-      const known = file ? undefined : knownImage(original);
+      const chosen = given && (await given());
+      if (chosen) {
+        const size = await describeImage(chosen);
+        if (size.width !== width || size.height !== height) {
+          throw new Error(
+            `${model.id} is ${width} × ${height} pixels, and this picture ${size.width} × ${size.height}. Choose one that moves as it should.`,
+          );
+        }
+      }
+      const image = chosen
+        ? new Uint8Array(chosen)
+        : file
+          ? await prepareImage(new Uint8Array(await file.arrayBuffer()), {
+              width,
+              height,
+              colors: 'gray',
+            })
+          : new Uint8Array(original);
+      const known = file || chosen ? undefined : knownImage(original);
       if (known) rememberImage(image, known);
       const sprite = spriteFromName(name);
       const words = sprite.replace('SPRITE_', '').toLowerCase().split('_');
@@ -113,7 +127,7 @@ export function NewCharacterDialog({
           />
         </label>
         <label>
-          Starts as a copy of
+          {given ? 'Moves as' : 'Starts as a copy of'}
           <select
             className="cms-input"
             value={modelId}
@@ -129,18 +143,20 @@ export function NewCharacterDialog({
             ))}
           </select>
         </label>
-        <label>
-          Use a PNG of the same size instead (optional)
-          <input
-            className="cms-input"
-            type="file"
-            accept="image/png,.png"
-            onChange={({ target }) => {
-              setFile(target.files?.[0]);
-              setFailure(undefined);
-            }}
-          />
-        </label>
+        {!given && (
+          <label>
+            Use a PNG of the same size instead (optional)
+            <input
+              className="cms-input"
+              type="file"
+              accept="image/png,.png"
+              onChange={({ target }) => {
+                setFile(target.files?.[0]);
+                setFailure(undefined);
+              }}
+            />
+          </label>
+        )}
         <p id={id} className="cms-form-message" aria-live="polite">
           {failure ??
             (name === ''

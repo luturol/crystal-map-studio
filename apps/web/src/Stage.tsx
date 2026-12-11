@@ -8,6 +8,7 @@ import type {
 import { useState } from 'react';
 
 import { TilesetStudio } from './TilesetStudio';
+import { LibraryStudio } from './LibraryStudio';
 import { listPokemon } from './pokemon';
 import { PokemonStudio } from './PokemonStudio';
 import { TrainerStudio } from './TrainerStudio';
@@ -37,6 +38,9 @@ export interface StageProps {
   readonly onOpenTileset: (id: string | undefined) => void;
   readonly onOpenCharacter: (id: string) => void;
   readonly onOpenTrainer: (id: string) => void;
+  readonly libraryId: string | undefined;
+  readonly onSelectLibrary: (id: string | undefined) => void;
+  readonly onOpenPokemon: (folder: string) => void;
   readonly pokemonFolder: string | undefined;
   readonly onSelectPokemon: (folder: string | undefined) => void;
   readonly trainerId: string | undefined;
@@ -116,6 +120,8 @@ export function Stage(props: StageProps) {
     ready && project && workspace.id === 'characters' ? props.files : undefined;
   const trainers =
     ready && project && workspace.id === 'trainers' ? props.files : undefined;
+  const libraryFiles =
+    ready && project && workspace.id === 'library' ? props.files : undefined;
   const pokemonFiles =
     ready && project && workspace.id === 'pokemon' ? props.files : undefined;
   const closeAsset = () => {
@@ -125,7 +131,13 @@ export function Stage(props: StageProps) {
   return (
     <div
       className={
-        drawn || studio || gallery || characters || trainers || pokemonFiles
+        drawn ||
+        studio ||
+        gallery ||
+        characters ||
+        trainers ||
+        pokemonFiles ||
+        libraryFiles
           ? 'stage stage-map'
           : 'stage'
       }
@@ -199,6 +211,22 @@ export function Stage(props: StageProps) {
           onSelect={props.onSelectTrainer}
           onOpenAsset={props.onOpenAsset}
           onOpenMap={props.onOpenMap}
+        />
+      ) : ready && project && edits.source && libraryFiles ? (
+        <LibraryStudio
+          project={project}
+          source={edits.source}
+          loader={ready}
+          files={libraryFiles}
+          assets={props.assets}
+          edits={edits}
+          selectedId={props.libraryId}
+          onSelect={props.onSelectLibrary}
+          onOpenMap={props.onOpenMap}
+          onOpenAsset={props.onOpenAsset}
+          onOpenCharacter={props.onOpenCharacter}
+          onOpenTrainer={props.onOpenTrainer}
+          onOpenPokemon={props.onOpenPokemon}
         />
       ) : ready && project && edits.source && pokemonFiles ? (
         <PokemonStudio

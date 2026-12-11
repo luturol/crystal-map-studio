@@ -25,6 +25,10 @@ export const WORKSPACES = [
     label: 'Pokémon',
   },
   {
+    id: 'library',
+    label: 'Library',
+  },
+  {
     id: 'assets',
     label: 'Assets',
   },

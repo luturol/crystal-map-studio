@@ -16,12 +16,14 @@ const TREE_LABELS = {
   characters: 'Characters',
   trainers: 'Trainers',
   pokemon: 'Pokémon',
+  library: 'Library',
 } as const;
 
 function buildNodes(
   project: Project,
   assets: readonly Asset[],
-  kind: 'maps' | 'tilesets' | 'assets' | 'characters' | 'trainers' | 'pokemon',
+  kind:
+    'maps' | 'tilesets' | 'assets' | 'characters' | 'trainers' | 'pokemon' | 'library',
   query: string,
   modified: Unsaved,
   edits: Edits,
@@ -39,6 +41,28 @@ function buildNodes(
           (path) => path !== undefined && modified.files.has(path),
         ) && { note: 'edited' }),
       }));
+  }
+  if (kind === 'library') {
+    const items = (project.library ?? []).filter(({ name, folder }) =>
+      matches(name, folder),
+    );
+    const folders = [...new Set(items.map(({ folder }) => folder || 'No folder'))];
+    return folders.toSorted().map((folder) => ({
+      id: `folder:${folder}`,
+      label: folder,
+      children: items
+        .filter((item) => (item.folder || 'No folder') === folder)
+        .map(({ id, name }) => {
+          const isNew = edits.newLibraryItems.some(({ item }) => item.id === id);
+          const isEdited =
+            edits.libraryNames.has(id) || modified.files.has(`library/${id}/image.png`);
+          return {
+            id,
+            label: name,
+            ...(isNew ? { note: 'new' } : isEdited && { note: 'edited' }),
+          };
+        }),
+    }));
   }
   if (kind === 'pokemon') {
     return listPokemon(assets)
@@ -93,6 +117,7 @@ function buildNodes(
         .filter(
           (asset) =>
             asset.category === category &&
+            !asset.isLibrary &&
             matches(asset.name, asset.path, ...asset.users),
         )
         .map(({ path, name, animationPaths }) => ({

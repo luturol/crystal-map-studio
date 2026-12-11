@@ -6,6 +6,8 @@ Follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- CMS 2.9: a library of pictures that belong to nothing in the game yet, made blank, from
+  a PNG or from a copy, and used as characters, trainers or looks of Pokémon later.
 - CMS 2.8: create tilesets and give maps others, make looks for characters where they
   stand, review edits before saving, and see how to build the game.
 - CMS 2.7: keep several looks of a Pokémon, and choose which one the game has. Edits made

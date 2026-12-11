@@ -8,6 +8,15 @@ export {
   tooWide,
   type TrainerClass,
 } from './trainers';
+export {
+  FRONT_WIDTHS,
+  LIBRARY_KINDS,
+  librarySizeProblem,
+  MAX_OTHER,
+  type KindRules,
+  type LibraryItem,
+  type LibraryKind,
+} from './library';
 export type { AnimationCommand } from './animation';
 export {
   arrangeSprites,

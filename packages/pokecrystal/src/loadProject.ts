@@ -15,6 +15,7 @@ import { ProjectFormatError, type ProjectFiles } from './files';
 import { readEquates } from './collision';
 import { readEvents, readScript } from './events';
 import { readConnections, readScriptedWarps, readWarps } from './links';
+import { loadLibrary } from './library';
 import { loadVariants } from './variants';
 import { loadSpecies } from './species';
 import { loadGlyphs, loadTrainers } from './trainers';
@@ -446,6 +447,7 @@ export async function loadProject(name: string, files: ProjectFiles): Promise<Pr
     sprites: await loadSprites(files),
     ...(await loadSpecies(files)),
     variants: await loadVariants(files),
+    library: await loadLibrary(files),
     trainers: await loadTrainers(files),
     glyphs: await loadGlyphs(files),
     tilesets,

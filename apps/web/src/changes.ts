@@ -70,6 +70,19 @@ export function listChanges(
     if (one.front?.palettePath !== undefined) listed.add(one.front.palettePath);
     add('pokemon', one.folder, `Pokémon ${one.name}`);
   }
+  for (const { id, name } of project.library ?? []) {
+    const image = `library/${id}/image.png`;
+    listed.add(image);
+    const isNew = edits.newLibraryItems.some(({ item }) => item.id === id);
+    const animations = [`library/${id}/anim.asm`, `library/${id}/anim_idle.asm`];
+    const isEdited =
+      edits.libraryNames.has(id) ||
+      edits.images.has(image) ||
+      animations.some((path) => edits.animations.has(path));
+    if (isNew || isEdited) {
+      add('library', id, `${isNew ? 'New picture' : 'Picture'} ${name} in the library`);
+    }
+  }
   const unused = new Set(edits.newPictures.map(({ imagePath }) => imagePath));
   for (const { imagePath } of usedPictures(edits)) unused.delete(imagePath);
   for (const path of [...edits.images.keys(), ...edits.palettes.keys()]) {

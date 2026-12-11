@@ -32,9 +32,12 @@ export async function prepareTileset(
 export function withTilesetFiles(
   files: ProjectFiles,
   newTilesets: Edits['newTilesets'],
+  newLibraryItems: Edits['newLibraryItems'] = [],
 ): ProjectFiles {
-  if (newTilesets.length === 0) return files;
-  const contents = new Map(newTilesets.flatMap((one) => [...one.files]));
+  if (newTilesets.length + newLibraryItems.length === 0) return files;
+  const contents = new Map(
+    [...newTilesets, ...newLibraryItems].flatMap((one) => [...one.files]),
+  );
   return {
     read: (path) => {
       const bytes = contents.get(path);

@@ -57,6 +57,7 @@ const PROJECT: Project = {
   sprites: [],
   species: [],
   variants: [],
+  library: [],
   icons: [],
   trainers: [],
   glyphs: [],
