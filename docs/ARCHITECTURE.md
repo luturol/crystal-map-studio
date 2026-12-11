@@ -95,6 +95,10 @@ Anything missing is left transparent and counted, so one bad block does not hide
 `LoadSpecialMapPalette` was changed beyond what the editor follows, the map is drawn in
 ordinary colors with a notice.
 
+Collision is read separately, so a problem with it does not prevent drawing the map.
+`packages/pokecrystal` turns each step into a kind, such as wall or ledge, and
+`CollisionCanvas` draws that over the map.
+
 ## How a map is edited
 
 Editing operations are plain functions in `packages/core`. A `BlockDocument` holds one

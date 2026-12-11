@@ -6,6 +6,7 @@ Follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- CMS 1.5: show collision over maps and blocks.
 - CMS 1.4: create and resize maps within the game's limits, with a list of what resizing
   affects. Kept in memory only.
 - CMS 1.3: paint, fill and copy map blocks, with undo. Edits are kept in memory only.

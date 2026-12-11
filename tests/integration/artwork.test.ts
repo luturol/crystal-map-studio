@@ -109,3 +109,31 @@ describe('createArtworkLoader', () => {
     await expect(load('TEST_FIELD', 'day', { [path]: content })).rejects.toThrow(message);
   });
 });
+
+describe('loadCollision', () => {
+  async function collision(tileset: string, replaced?: Parameters<typeof diskFiles>[1]) {
+    const files = diskFiles(FIXTURE, replaced);
+    const project = await loadProject('fixture', files);
+    return createArtworkLoader(files, project).loadCollision(tileset);
+  }
+
+  it('reads a tileset from the project files', async () => {
+    const steps = await collision('TILESET_GRASS');
+    expect(steps.map(({ kind }) => kind)).toEqual([
+      ...['wall', 'wall', 'wall', 'wall'],
+      ...['floor', 'wall', 'water', 'grass'],
+      ...['ledge', 'floor', 'warp', 'floor'],
+      ...['floor', 'floor', 'floor', 'unknown'],
+    ]);
+  });
+
+  it.each([
+    'constants/collision_constants.asm',
+    'data/collision/collision_permissions.asm',
+    'data/tilesets/grass_collision.asm',
+  ])('explains when %s is missing', async (path) => {
+    await expect(collision('TILESET_GRASS', { [path]: null })).rejects.toThrow(
+      `${path} is missing`,
+    );
+  });
+});

@@ -98,6 +98,23 @@ A new map must be added to the end of its group in two lists, which must match i
 and `<Name>_MapEvents`. Blocks and scripts are in fixed ROM sections, so the sections chosen
 must have room. The editor does not check this; it is to be decided in CMS 1.9.
 
+## Answered in CMS 1.5
+
+| Fact                                                                               | Source                                                    |
+| ---------------------------------------------------------------------------------- | --------------------------------------------------------- |
+| A block's 4 collision values are top left, top right, bottom left, bottom right    | `GetCoordTileCollision`, `home/map.asm`                   |
+| **Block 0 always collides as a wall** (`$ff`), whatever its tileset says           | `GetCoordTileCollision`                                   |
+| The low 4 bits of a value's permission make it land, water or wall                 | `CollisionPermissionTable`, `GetTilePermission`           |
+| Values `$a0`–`$a7` are ledges; the low 3 bits give the directions                  | `.TryJump`, `engine/overworld/player_movement.asm`        |
+| Values `$b0`–`$b7` on land and `$c0`–`$c7` on water have walls on one or two sides | `GetMovementPermissions`, `home/map.asm`                  |
+| Values `$30`–`$3f`, and some of `$40`–`$5f`, move the player                       | `.CheckTile`, `engine/overworld/player_movement.asm`      |
+| Values `$70`–`$7f` and pits can warp                                               | `CheckWarpCollision`, `engine/overworld/tile_events.asm`  |
+| Wild grass is a list of values. `COLL_TALL_GRASS_10` is not in it                  | `CheckGrassCollision`, `engine/overworld/tile_events.asm` |
+
+The permission table and the constants are read from the project. The rules above are in
+code, so the editor assumes them: a project that changed that code may behave differently.
+Caves have wild Pokémon on ordinary floor, which the editor does not show.
+
 ## To research
 
 | Question                                                                      | Before       |

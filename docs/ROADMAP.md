@@ -4,19 +4,19 @@ Each phase is approved, implemented and accepted before the next begins.
 
 ## Milestone 1: Core map editor
 
-| Phase       | Scope                            | Status            |
-| ----------- | -------------------------------- | ----------------- |
-| **CMS 1.0** | Project setup and architecture   | Complete          |
-| CMS 1.1     | Pokecrystal repository import    | Complete          |
-| CMS 1.2     | Map rendering engine             | Complete          |
-| CMS 1.3     | Visual map editing               | Complete          |
-| CMS 1.4     | Map creation and resizing        | Awaiting approval |
-| CMS 1.5     | Collision visualization          | Next              |
-| CMS 1.6     | Warps and map connections        | Planned           |
-| CMS 1.7     | NPC and event placement          | Planned           |
-| CMS 1.8     | Tileset and metatile studio      | Planned           |
-| CMS 1.9     | Validation and repository export | Planned           |
-| **CMS 2.0** | First stable map editor          | Planned           |
+| Phase       | Scope                            | Status   |
+| ----------- | -------------------------------- | -------- |
+| **CMS 1.0** | Project setup and architecture   | Complete |
+| CMS 1.1     | Pokecrystal repository import    | Complete |
+| CMS 1.2     | Map rendering engine             | Complete |
+| CMS 1.3     | Visual map editing               | Complete |
+| CMS 1.4     | Map creation and resizing        | Complete |
+| CMS 1.5     | Collision visualization          | Complete |
+| CMS 1.6     | Warps and map connections        | Next     |
+| CMS 1.7     | NPC and event placement          | Planned  |
+| CMS 1.8     | Tileset and metatile studio      | Planned  |
+| CMS 1.9     | Validation and repository export | Planned  |
+| **CMS 2.0** | First stable map editor          | Planned  |
 
 Done when you can import a repository, open a map, edit it, export the changes, build the
 ROM and see the result in an emulator.

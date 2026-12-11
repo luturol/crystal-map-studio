@@ -1,19 +1,22 @@
-import type { Brush, MapArtwork } from '@crystal-map-studio/core';
+import type { Brush, MapArtwork, TilesetCollision } from '@crystal-map-studio/core';
 import { Panel } from '@crystal-map-studio/ui';
 import { useEffect, useId, useMemo, useRef } from 'react';
 
 import { ArtworkCanvas } from './ArtworkCanvas';
+import { CollisionCanvas } from './CollisionCanvas';
 import { formatBlock } from './format';
 
 const COLUMNS = 4;
 
 export interface BlockPaletteProps {
   readonly artwork: MapArtwork;
+  /** Shown over the blocks, if given. */
+  readonly collision: TilesetCollision | undefined;
   readonly brush: Brush;
   readonly onSelect: (block: number) => void;
 }
 
-export function BlockPalette({ artwork, brush, onSelect }: BlockPaletteProps) {
+export function BlockPalette({ artwork, collision, brush, onSelect }: BlockPaletteProps) {
   const id = useId();
   const list = useRef<HTMLDivElement>(null);
   const { tileset, borderBlock } = artwork;
@@ -89,6 +92,14 @@ export function BlockPalette({ artwork, brush, onSelect }: BlockPaletteProps) {
             }}
           />
         ))}
+        {collision && (
+          <CollisionCanvas
+            collision={collision}
+            blocks={picture.blocks}
+            width={picture.width}
+            height={picture.height}
+          />
+        )}
       </div>
     </Panel>
   );

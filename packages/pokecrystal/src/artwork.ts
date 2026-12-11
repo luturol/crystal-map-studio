@@ -4,6 +4,7 @@ import type {
   MapArtwork,
   Project,
   TileArtwork,
+  TilesetCollision,
   TimeOfDay,
 } from '@crystal-map-studio/core';
 
@@ -14,11 +15,14 @@ import {
   readConstants,
   statementsAfter,
 } from './asmData';
+import { readCollision, readEquates, readPermissions } from './collision';
 import { ProjectFormatError, type ProjectFiles } from './files';
 import { environmentColors, followSpecialPalettes, readColors } from './palettes';
 import { decodeGrayscalePng, splitTiles } from './png';
 
 const PATHS = {
+  collisionConstants: 'constants/collision_constants.asm',
+  collisionPermissions: 'data/collision/collision_permissions.asm',
   environmentConstants: 'constants/map_data_constants.asm',
   environmentColors: 'data/maps/environment_colors.asm',
   mapCode: 'home/map.asm',
@@ -50,6 +54,8 @@ export interface ArtworkLoader {
     time: TimeOfDay,
     blocks?: Uint8Array,
   ): Promise<MapArtwork>;
+  /** @throws ProjectFormatError if it cannot be read. The message is for the user. */
+  loadCollision(tilesetId: string): Promise<TilesetCollision>;
 }
 
 /** For each tile number, its palette, plus 8 if it is in the second VRAM bank. */
@@ -243,6 +249,17 @@ export function createArtworkLoader(
   }
 
   return {
+    async loadCollision(tilesetId) {
+      const tileset = project.tilesets.find(({ id }) => id === tilesetId);
+      if (!tileset) throw new ProjectFormatError(`${tilesetId} could not be loaded.`);
+      const [constants, permissions, document] = await Promise.all([
+        asm(PATHS.collisionConstants),
+        asm(PATHS.collisionPermissions),
+        asm(tileset.collisionPath),
+      ]);
+      const values = readEquates(constants);
+      return readCollision(document, values, readPermissions(permissions, values));
+    },
     async loadMap(map, group, time, newBlocks) {
       const notices: string[] = [];
       const [art, palettes, blocks] = await Promise.all([

@@ -9,6 +9,7 @@ import {
   type Cell,
   type GameMap,
   type MapArtwork,
+  type TilesetCollision,
   type TimeOfDay,
 } from '@crystal-map-studio/core';
 import { ProjectFormatError, type ArtworkLoader } from '@crystal-map-studio/pokecrystal';
@@ -26,6 +27,7 @@ import { flushSync } from 'react-dom';
 
 import { ArtworkCanvas } from './ArtworkCanvas';
 import { BlockPalette } from './BlockPalette';
+import { blockCollision, CollisionCanvas, CollisionLegend } from './CollisionCanvas';
 import { formatBlock } from './format';
 import {
   MAX_ZOOM,
@@ -78,6 +80,27 @@ function useDrawing(
       current = false;
     };
   }, [loader, map, group, time, newBlocks]);
+  return state;
+}
+
+function useCollision(loader: ArtworkLoader, tilesetId: string) {
+  const [state, setState] = useState<{ collision?: TilesetCollision; error?: string }>(
+    {},
+  );
+  useEffect(() => {
+    let current = true;
+    loader.loadCollision(tilesetId).then(
+      (collision) => {
+        if (current) setState({ collision });
+      },
+      (error: unknown) => {
+        if (current) setState({ error: describeError(error) });
+      },
+    );
+    return () => {
+      current = false;
+    };
+  }, [loader, tilesetId]);
   return state;
 }
 
@@ -161,6 +184,11 @@ export function MapView({
     time,
     edits.newMaps.find((newMap) => newMap.map.id === map.id)?.blocks,
   );
+  const { collision: loadedCollision, error: collisionError } = useCollision(
+    loader,
+    map.tilesetId,
+  );
+  const collision = view.collision ? loadedCollision : undefined;
   const edited = edits.documents.get(map.blocksPath)?.blocks;
   const artwork = useMemo(
     () =>
@@ -178,6 +206,8 @@ export function MapView({
     lastCursor && lastCursor.x < map.width && lastCursor.y < map.height
       ? lastCursor
       : undefined;
+  // Which quarter of that block. Absent if it was reached from the keyboard.
+  const [quarter, setQuarter] = useState<number>();
   const [stroke, setStroke] = useState<Stroke>();
   const lastCell = useRef<Cell>(undefined);
   const viewport = useRef<HTMLDivElement>(null);
@@ -255,6 +285,9 @@ export function MapView({
   const incompleteBlocks = countIncompleteBlocks(artwork);
   const notices = [
     ...artwork.notices,
+    ...(view.collision && collisionError !== undefined
+      ? [`Collision cannot be shown. ${collisionError}`]
+      : []),
     ...(incompleteBlocks > 0
       ? [
           `${incompleteBlocks === 1 ? '1 block uses' : `${incompleteBlocks} blocks use`} graphics this tileset does not have, shown as checks.`,
@@ -345,6 +378,13 @@ export function MapView({
     }
     const cell = stroke ? clamp(exact) : exact;
     if (!inMap(cell)) return;
+    const box = picture.current?.getBoundingClientRect();
+    const half = gridSize / 2;
+    const isFar = (distance: number) => Math.floor(distance / half) % 2 === 1;
+    setQuarter(
+      (isFar(event.clientX - (box?.left ?? 0)) ? 1 : 0) +
+        (isFar(event.clientY - (box?.top ?? 0)) ? 2 : 0),
+    );
     setCursor((last) => (last?.x === cell.x && last.y === cell.y ? last : cell));
   };
 
@@ -362,6 +402,7 @@ export function MapView({
         ? clamp({ x: cursor.x + move.x, y: cursor.y + move.y })
         : { x: 0, y: 0 };
       flushSync(() => {
+        setQuarter(undefined);
         setCursor(next);
       });
       picture.current
@@ -382,11 +423,15 @@ export function MapView({
     const chosen = TOOLS.find((candidate) => candidate.key === key);
     if (key === '+' || key === '=') zoomBy(1);
     else if (key === '-') zoomBy(-1);
+    else if (key === 'c') onViewChange({ ...view, collision: !view.collision });
     else if (key === 'escape') setStroke(undefined);
     else if (chosen && !stroke) onViewChange({ ...view, tool: chosen.id });
   };
 
   const hovered = cursor && blocks[cursor.y * map.width + cursor.x];
+  const steps = collision && blockCollision(collision, hovered);
+  const pointed = quarter === undefined ? steps : steps?.slice(quarter, quarter + 1);
+  const collisionNames = [...new Set(pointed?.map(({ name }) => name))].join(', ');
   // What the next press, or the end of this drag, covers.
   const covered =
     cursor &&
@@ -450,12 +495,23 @@ export function MapView({
           />
           Grid
         </label>
+        <label title="Collision (C)">
+          <input
+            type="checkbox"
+            checked={view.collision}
+            onChange={({ target }) => {
+              onViewChange({ ...view, collision: target.checked });
+            }}
+          />
+          Collision
+        </label>
         <TimeControl map={map} view={view} onViewChange={onViewChange} />
         <span className="map-pointer" aria-live="polite">
           {cursor &&
-            `${hovered === undefined ? 'No block' : `Block ${formatBlock(hovered)}`} at ${cursor.x}, ${cursor.y}`}
+            `${hovered === undefined ? 'No block' : `Block ${formatBlock(hovered)}`} at ${cursor.x}, ${cursor.y}${collisionNames && `: ${collisionNames}`}`}
         </span>
       </div>
+      {collision && <CollisionLegend collision={collision} blocks={blocks} />}
       {notices.map((notice) => (
         <p key={notice} className="map-notice">
           {notice}
@@ -493,6 +549,14 @@ export function MapView({
               artwork={artwork}
               label={`${map.name}, ${map.width} × ${map.height} blocks`}
             />
+            {collision && (
+              <CollisionCanvas
+                collision={collision}
+                blocks={blocks}
+                width={map.width}
+                height={map.height}
+              />
+            )}
             {grid && (
               <div
                 className="map-grid"
@@ -514,6 +578,7 @@ export function MapView({
         </div>
         <BlockPalette
           artwork={artwork}
+          collision={collision}
           brush={brush}
           onSelect={(block) => {
             setBrush({ width: 1, height: 1, blocks: [block] });

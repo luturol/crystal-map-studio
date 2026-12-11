@@ -35,3 +35,4 @@ export {
   type MapEvent,
   type Margins,
 } from './resizing';
+export type { Collision, CollisionKind, Direction, TilesetCollision } from './collision';

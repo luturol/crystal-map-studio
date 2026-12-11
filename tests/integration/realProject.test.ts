@@ -46,6 +46,18 @@ describe.skipIf(!root)('a real pokecrystal checkout', () => {
     expect(problems).toEqual([]);
   });
 
+  it('understands the collision of every block', async () => {
+    const files = diskFiles(directory);
+    const project = await loadProject('real', files);
+    const loader = createArtworkLoader(files, project);
+    for (const { id, metatileCount } of project.tilesets) {
+      const steps = await loader.loadCollision(id);
+      const unknown = steps.filter(({ kind }) => kind === 'unknown');
+      expect([id, unknown]).toEqual([id, []]);
+      expect(steps.length).toBeGreaterThanOrEqual(metatileCount * 4);
+    }
+  });
+
   it('draws every map completely, at every time', { timeout: 120_000 }, async () => {
     const files = diskFiles(directory);
     const project = await loadProject('real', files);

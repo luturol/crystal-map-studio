@@ -23,6 +23,7 @@ export interface MapViewOptions {
   /** Screen pixels per map pixel. Whole numbers only. */
   readonly zoom: number;
   readonly grid: boolean;
+  readonly collision: boolean;
   /** For maps that follow the clock. */
   readonly time: TimeOfDay;
   /** For maps that are dark until the player uses Flash. */
@@ -33,6 +34,7 @@ export const DEFAULT_MAP_VIEW: MapViewOptions = {
   tool: 'paint',
   zoom: 2,
   grid: false,
+  collision: false,
   time: 'day',
   flash: true,
 };
