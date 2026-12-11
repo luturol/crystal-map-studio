@@ -52,6 +52,7 @@ import {
   type MapViewOptions,
   type ToolId,
 } from './mapViewOptions';
+import { nextStroke } from './stroke';
 import type { MapEdits } from './useMapEdits';
 import { MapMarkers, type Marker } from './MapMarkers';
 import { Sprite } from './Sprite';
@@ -66,9 +67,6 @@ interface Stroke {
 
 /** The other tools do not change blocks. */
 const PAINTING: readonly ToolId[] = ['paint', 'fill', 'rectangle', 'pick'];
-
-/** Unique for as long as the page is open, as undo needs. */
-let lastStroke = 0;
 
 /** Pixels of scrolling that change the zoom by one step. */
 const WHEEL_STEP = 50;
@@ -414,7 +412,7 @@ export function MapView({
   const begin = (cell: Cell, withTool: ToolId, byKeyboard = false): boolean => {
     // Their parts of the map respond on their own.
     if (!PAINTING.includes(withTool)) return false;
-    const next: Stroke = { id: ++lastStroke, tool: withTool, start: cell };
+    const next: Stroke = { id: nextStroke(), tool: withTool, start: cell };
     if (withTool === 'fill') {
       apply(regionCells(blocks, map, cell), next);
       return false;
@@ -732,7 +730,7 @@ export function MapView({
                       strokeId,
                     );
                   }}
-                  newStroke={() => ++lastStroke}
+                  newStroke={nextStroke}
                 />
               )}
               {tool === 'events' && (
@@ -752,7 +750,7 @@ export function MapView({
                       strokeId,
                     );
                   }}
-                  newStroke={() => ++lastStroke}
+                  newStroke={nextStroke}
                 />
               )}
               {first && last && (

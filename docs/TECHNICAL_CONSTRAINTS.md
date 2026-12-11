@@ -184,6 +184,18 @@ encoder: the ROMs built from them are identical to the originals.
 Replacements have to be the same size. Other sizes would also need changes to source, such
 as a Pokémon's animation.
 
+## Answered in CMS 2.2
+
+| Fact                                                                                                                          | Source                            |
+| ----------------------------------------------------------------------------------------------------------------------------- | --------------------------------- |
+| A Pokémon's shiny colors are two colors in `gfx/pokemon/<name>/shiny.pal`; its normal ones come from its PNGs                 | `data/pokemon/palettes.asm`       |
+| **Most banks of Pokémon and trainer pictures have 0–9 bytes free**, so changing a picture can make the build fail             | `pokecrystal.map`, after building |
+| Sections "Pics 20" to "Pics 24" are empty, and pictures can be moved there                                                    | `gfx/pics.asm`, `FixPicBank`      |
+| If the darker of a picture's two colors becomes the lighter, the build swaps their numbers, which changes its compressed size | `tools/gbcpal.c`                  |
+
+The second and third were met and confirmed by building: a recolored back picture did not fit
+"Pics 16" by 2 bytes, and did once moved to "Pics 20".
+
 ## To research
 
 | Question                                                      | Before        |

@@ -1,5 +1,6 @@
 import type {
   Character,
+  Color,
   Connection,
   GameMap,
   Project,
@@ -13,6 +14,7 @@ import { readConstants } from './asmData';
 import { alignLists, AsmEditor, editStatements } from './asmEdit';
 import { ProjectFormatError, type ProjectFiles } from './files';
 import { loadProject } from './loadProject';
+import { readColors } from './palettes';
 
 export interface ProjectChanges {
   /** As the files have it. */
@@ -26,6 +28,8 @@ export interface ProjectChanges {
   readonly collisions: ReadonlyMap<string, readonly string[]>;
   /** Palettes by tile number, by path. */
   readonly paletteMaps: ReadonlyMap<string, readonly number[]>;
+  /** Every color of palette files, by path. */
+  readonly palettes: ReadonlyMap<string, readonly Color[]>;
 }
 
 export interface FileChange {
@@ -498,6 +502,26 @@ async function editPaletteMap(
   });
 }
 
+function editColors(editor: AsmEditor, colors: readonly Color[]): void {
+  const { document } = editor;
+  const before = readColors(document);
+  let index = 0;
+  for (const statement of document.statements) {
+    if (statement.name !== 'RGB') continue;
+    for (let at = 0; at + 3 <= statement.args.length; at += 3, index++) {
+      const color = colors[index];
+      if (!color || isSame(color, before[index])) continue;
+      color.forEach((channel, part) => {
+        // Most are written with two digits.
+        const text = String(channel >> 3).padStart(2, '0');
+        const old = statement.args[at + part]?.text ?? '';
+        if (Number(old) !== channel >> 3)
+          editor.replaceArgument(statement, at + part, text);
+      });
+    }
+  }
+}
+
 /** What must survive being saved and read again. */
 function essence(project: Project) {
   return project.mapGroups.map(({ id, maps }) => ({
@@ -531,7 +555,8 @@ export async function planExport(
   files: ProjectFiles,
   changes: ProjectChanges,
 ): Promise<FileChange[]> {
-  const { before, after, newMapIds, binaries, collisions, paletteMaps } = changes;
+  const { before, after, newMapIds, binaries, collisions, paletteMaps, palettes } =
+    changes;
   const workspace = new Workspace(files);
   const results = new Map<string, Uint8Array>(binaries);
   const maps = new Map(allMaps(after).map((map) => [map.id, map]));
@@ -583,6 +608,9 @@ export async function planExport(
   for (const [path, palettes] of paletteMaps) {
     await editPaletteMap(workspace, path, palettes);
   }
+  for (const [path, colors] of palettes) {
+    editColors(await workspace.edit(path), colors);
+  }
   for (const [path, bytes] of await workspace.results()) results.set(path, bytes);
 
   const planned: FileChange[] = [];
@@ -599,7 +627,7 @@ export async function planExport(
 async function verify(
   files: ProjectFiles,
   planned: readonly FileChange[],
-  { after, collisions }: ProjectChanges,
+  { after, collisions, palettes }: ProjectChanges,
 ): Promise<void> {
   const contents = new Map(planned.map((change) => [change.path, change.after]));
   const saved = await loadProject(after.name, {
@@ -617,7 +645,11 @@ async function verify(
       .flatMap(({ args }) => args.map(({ text }) => `COLL_${text}`));
     return isSame(read, names);
   });
-  if (!isComplete || !collisionIsRight) {
+  const colorsAreRight = Array.from(palettes).every(([path, colors]) => {
+    const content = contents.get(path);
+    return !content || isSame(readColors(AsmDocument.fromBytes(content)), colors);
+  });
+  if (!isComplete || !collisionIsRight || !colorsAreRight) {
     throw new ProjectFormatError(
       'The changes would not be read back as they are now, which is a defect in the editor. Nothing was saved. Please report it.',
     );

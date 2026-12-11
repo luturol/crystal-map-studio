@@ -1,4 +1,4 @@
-import { findPaletteProblem } from '@crystal-map-studio/assets';
+import { encodePng, findPaletteProblem } from '@crystal-map-studio/assets';
 import {
   findEventProblems,
   findLinkProblems,
@@ -12,6 +12,7 @@ import {
   type ProjectFiles,
 } from '@crystal-map-studio/pokecrystal';
 
+import { knownImage } from './imageEdits';
 import { allMaps, eventLimits, withEdits, type Edits } from './mapEdits';
 import { changedTilesetFiles, tilesetOverrides } from './tilesetEdits';
 
@@ -19,11 +20,18 @@ const only = <T>(files: ReadonlyMap<string, T>, paths: ReadonlySet<string>) =>
   new Map([...files].filter(([path]) => paths.has(path)));
 
 /** Finds what saving would write. Throws a ProjectFormatError if it cannot be done. */
-export function planSave(
+export async function planSave(
   files: ProjectFiles,
   project: Project,
   edits: Edits,
 ): Promise<FileChange[]> {
+  const images = await Promise.all(
+    Array.from(edits.images, async ([path, { current }]) => {
+      // While drawing they are not compressed, which would take time.
+      const image = knownImage(current);
+      return [path, image ? await encodePng(image) : current] as const;
+    }),
+  );
   const newPaths = new Set(edits.newMaps.map(({ map }) => map.blocksPath));
   const changed = new Set(changedTilesetFiles(edits.tilesets));
   const { metatiles, collisions, paletteMaps } = tilesetOverrides(edits.tilesets);
@@ -36,10 +44,13 @@ export function planSave(
         .filter(([path, document]) => newPaths.has(path) || isModified(document))
         .map(([path, document]) => [path, document.blocks] as const),
       ...only(metatiles, changed),
-      ...Array.from(edits.images, ([path, { current }]) => [path, current] as const),
+      ...images,
     ]),
     collisions: only(collisions, changed),
     paletteMaps: only(paletteMaps, changed),
+    palettes: new Map(
+      Array.from(edits.palettes, ([path, { current }]) => [path, current] as const),
+    ),
   });
 }
 

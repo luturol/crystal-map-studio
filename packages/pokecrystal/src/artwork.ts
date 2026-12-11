@@ -87,6 +87,15 @@ export interface ArtworkOverrides {
   readonly collisions: ReadonlyMap<string, readonly string[]>;
   readonly paletteMaps: ReadonlyMap<string, readonly number[]>;
   readonly images: ReadonlyMap<string, Uint8Array>;
+  /** Every color of a palette file. */
+  readonly palettes: ReadonlyMap<string, readonly Color[]>;
+}
+
+/** The palettes that characters can have. */
+export interface SpritePalettes {
+  /** By palette number, e.g. `PAL_OW_RED`. */
+  readonly names: readonly string[];
+  readonly palettes: readonly (readonly Color[])[];
 }
 
 /** A tileset's files, as the project has them. */
@@ -117,6 +126,10 @@ export interface ArtworkLoader {
     time: TimeOfDay,
     overrides?: ArtworkOverrides,
   ): Promise<SpriteArtwork | undefined>;
+  loadSpritePalettes(
+    time: TimeOfDay,
+    overrides?: ArtworkOverrides,
+  ): Promise<SpritePalettes>;
   loadEventOptions(): Promise<EventOptions>;
   /**
    * @param group The map's group, counted from 1.
@@ -230,7 +243,11 @@ export function createArtworkLoader(
   };
   const tiles = async (path: string, overrides: ArtworkOverrides | undefined) =>
     splitTiles(await image(path, overrides));
-  const colors = async (path: string) => readColors(await asm(path));
+  const colors = async (
+    path: string,
+    overrides: ArtworkOverrides | undefined,
+  ): Promise<readonly Color[]> =>
+    overrides?.palettes.get(path) ?? readColors(await asm(path));
 
   const constants = async (path: string, prefix: string) =>
     readConstants(await asm(path), prefix);
@@ -289,7 +306,10 @@ export function createArtworkLoader(
       readConstants(document, 'PAL_OW_').get(found.palette) ??
       0;
     const first = (TIMES.indexOf(time) * PALETTES + (paletteNumber & 7)) * COLORS;
-    const list = (await colors(PATHS.spriteColors)).slice(first, first + COLORS);
+    const list = (await colors(PATHS.spriteColors, overrides)).slice(
+      first,
+      first + COLORS,
+    );
     return pixels && list.length === COLORS ? { pixels, palette: list } : undefined;
   }
 
@@ -372,11 +392,12 @@ export function createArtworkLoader(
     group: number,
     time: TimeOfDay,
     notices: string[],
+    overrides: ArtworkOverrides | undefined,
   ): Promise<Color[][]> {
     const [constants, environments, tilesetColors, numbers, special] = await Promise.all([
       asm(PATHS.environmentConstants),
       asm(PATHS.environmentColors),
-      colors(PATHS.tilesetColors),
+      colors(PATHS.tilesetColors, overrides),
       paletteNumbers(),
       asm(PATHS.specialPalettes),
     ]);
@@ -405,7 +426,7 @@ export function createArtworkLoader(
         notices.push(`Colors may differ from the game: ${label} could not be read.`);
         continue;
       }
-      const source = await colors(path);
+      const source = await colors(path, overrides);
       const copied = source.slice(from * COLORS, (from + count) * COLORS);
       list.splice(target * COLORS, copied.length, ...copied);
     }
@@ -413,7 +434,7 @@ export function createArtworkLoader(
     // As in LoadMapPals, which does this even after a special palette.
     const roof = numbers.get('PAL_BG_ROOF');
     if (roof !== undefined && /^(TOWN|ROUTE)$/.test(map.environment)) {
-      const roofColors = await colors(PATHS.roofColors);
+      const roofColors = await colors(PATHS.roofColors, overrides);
       const start = group * COLORS + (time === 'night' || time === 'dark' ? 2 : 0);
       const pair = roofColors.slice(start, start + 2);
       list.splice(roof * COLORS + 1, pair.length, ...pair);
@@ -433,6 +454,19 @@ export function createArtworkLoader(
   return {
     loadSprite: (character, time, overrides) =>
       loadSprite(character, time, overrides).catch(() => undefined),
+    async loadSpritePalettes(time, overrides) {
+      const [list, numbers] = await Promise.all([
+        colors(PATHS.spriteColors, overrides),
+        constants(PATHS.spriteDataConstants, 'PAL_OW_'),
+      ]);
+      const names: string[] = [];
+      for (const [name, number] of numbers) names[number] = name;
+      const first = TIMES.indexOf(time) * PALETTES * COLORS;
+      const palettes = Array.from({ length: PALETTES }, (_, index) =>
+        list.slice(first + index * COLORS, first + (index + 1) * COLORS),
+      );
+      return { names, palettes };
+    },
     loadEventOptions: () =>
       once('eventOptions', async () => {
         const [sprites, movements, palettes, characterTypes, signTypes, flags] =
@@ -495,7 +529,7 @@ export function createArtworkLoader(
       const notices: string[] = [];
       const [art, palettes, blocks] = await Promise.all([
         loadTiles(map, group, overrides),
-        loadPalettes(map, group, time, notices),
+        loadPalettes(map, group, time, notices, overrides),
         newBlocks ?? read(map.blocksPath),
       ]);
       return {

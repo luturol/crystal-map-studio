@@ -46,10 +46,10 @@ test('shows the images of a project', async ({ page }) => {
 
   await kind(page, 'Pokémon');
   await thumbnail(page, 'cat front').click();
-  // 40 × 80 pixels, at the largest whole scale.
-  const image = page.getByRole('img', { name: 'cat front' });
-  await expect(image).toHaveAttribute('width', '320');
-  await expect(image).toHaveAttribute('height', '640');
+  await expect(page.getByRole('img', { name: 'cat front' })).toHaveAttribute(
+    'width',
+    '40',
+  );
   await expect(page.getByRole('region', { name: 'Inspector' })).toContainText(
     'gfx/pokemon/cat/front.png',
   );

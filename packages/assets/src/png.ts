@@ -187,13 +187,8 @@ function chunk(type: string, data: Uint8Array): Uint8Array {
   return bytes;
 }
 
-/** Encodes an image with 2 bits for each pixel. */
-export async function encodePng({
-  width,
-  height,
-  pixels,
-  palette,
-}: IndexedImage): Promise<Uint8Array> {
+/** The rows of an image with 2 bits for each pixel, each after its filter. */
+function packRows({ width, height, pixels, palette }: IndexedImage): Uint8Array {
   const stride = Math.ceil(width / 4);
   const rows = new Uint8Array((stride + 1) * height);
   for (let y = 0; y < height; y++) {
@@ -205,18 +200,10 @@ export async function encodePng({
       rows[at] = (rows[at] ?? 0) | (sample << (6 - (x & 3) * 2));
     }
   }
-  const header = new Uint8Array(13);
-  const view = new DataView(header.buffer);
-  view.setUint32(0, width);
-  view.setUint32(4, height);
-  header.set([2, palette ? 3 : 0, 0, 0, 0], 8);
-  const parts = [
-    Uint8Array.from(SIGNATURE),
-    chunk('IHDR', header),
-    ...(palette ? [chunk('PLTE', Uint8Array.from(palette.flat()))] : []),
-    chunk('IDAT', await transform(rows, new CompressionStream('deflate'))),
-    chunk('IEND', new Uint8Array()),
-  ];
+  return rows;
+}
+
+function join(parts: readonly Uint8Array[]): Uint8Array {
   const result = new Uint8Array(parts.reduce((sum, { length }) => sum + length, 0));
   let at = 0;
   for (const part of parts) {
@@ -224,4 +211,51 @@ export async function encodePng({
     at += part.length;
   }
   return result;
+}
+
+function assemble({ width, height, palette }: IndexedImage, data: Uint8Array) {
+  const header = new Uint8Array(13);
+  const view = new DataView(header.buffer);
+  view.setUint32(0, width);
+  view.setUint32(4, height);
+  header.set([2, palette ? 3 : 0, 0, 0, 0], 8);
+  return join([
+    Uint8Array.from(SIGNATURE),
+    chunk('IHDR', header),
+    ...(palette ? [chunk('PLTE', Uint8Array.from(palette.flat()))] : []),
+    chunk('IDAT', data),
+    chunk('IEND', new Uint8Array()),
+  ]);
+}
+
+/** Encodes an image with 2 bits for each pixel. */
+export async function encodePng(image: IndexedImage): Promise<Uint8Array> {
+  return assemble(
+    image,
+    await transform(packRows(image), new CompressionStream('deflate')),
+  );
+}
+
+/** Like `encodePng`, but at once, and without compression. */
+export function encodePngNow(image: IndexedImage): Uint8Array {
+  const rows = packRows(image);
+  // The format of zlib, whose blocks hold at most 65535 bytes.
+  const parts: Uint8Array[] = [Uint8Array.of(0x78, 0x01)];
+  for (let at = 0; at < rows.length || at === 0; at += 0xffff) {
+    const block = rows.subarray(at, at + 0xffff);
+    const { length } = block;
+    const last = at + 0xffff >= rows.length ? 1 : 0;
+    parts.push(
+      Uint8Array.of(last, length & 255, length >> 8, ~length & 255, (~length >> 8) & 255),
+      block,
+    );
+  }
+  let a = 1;
+  let b = 0;
+  for (const byte of rows) {
+    a = (a + byte) % 65521;
+    b = (b + a) % 65521;
+  }
+  parts.push(Uint8Array.of(b >> 8, b & 255, a >> 8, a & 255));
+  return assemble(image, join(parts));
 }

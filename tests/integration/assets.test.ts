@@ -18,11 +18,15 @@ describe('loadAssets', () => {
       ['characters', 'ball', 'gfx/sprites/ball.png', 'gray'],
       ['pokemon', 'cat back', 'gfx/pokemon/cat/back.png', 'color'],
       ['pokemon', 'cat front', 'gfx/pokemon/cat/front.png', 'color'],
+      ['palettes', 'character colors', 'gfx/overworld/npc_sprites.pal', 'palette'],
       ['characters', 'girl', 'gfx/sprites/girl.png', 'gray'],
       ['tilesets', 'grass', 'gfx/tilesets/grass.png', 'gray'],
       ['trainers', 'hiker', 'gfx/trainers/hiker.png', 'color'],
+      ['palettes', 'map colors', 'gfx/tilesets/bg_tiles.pal', 'palette'],
       ['icons', 'mouse', 'gfx/icons/mouse.png', 'gray'],
       ['roofs', 'red', 'gfx/tilesets/roofs/red.png', 'gray'],
+      ['palettes', 'roof colors', 'gfx/tilesets/roofs.pal', 'palette'],
+      ['palettes', 'room', 'gfx/tilesets/room.pal', 'palette'],
       ['tilesets', 'room', 'gfx/tilesets/room.png', 'gray'],
     ]);
   });
@@ -47,10 +51,31 @@ describe('loadAssets', () => {
     expect(of('cat back')).toEqual([['CAT'], [], 'cat']);
   });
 
+  it('finds where the colors of each image are', async () => {
+    const assets = await load();
+    const of = (path: string) => {
+      const asset = assets.find((candidate) => candidate.path === path);
+      return [asset?.palettePath, asset?.palette];
+    };
+    expect(of('gfx/sprites/girl.png')).toEqual([
+      'gfx/overworld/npc_sprites.pal',
+      'PAL_OW_RED',
+    ]);
+    expect(of('gfx/tilesets/grass.png')).toEqual([
+      'gfx/tilesets/bg_tiles.pal',
+      undefined,
+    ]);
+    expect(of('gfx/tilesets/room.png')).toEqual(['gfx/tilesets/room.pal', undefined]);
+    expect(of('gfx/pokemon/cat/back.png')).toEqual([
+      'gfx/pokemon/cat/shiny.pal',
+      undefined,
+    ]);
+  });
+
   it('finds the rest where some files are missing', async () => {
     const assets = await load({ 'gfx/pics.asm': null, 'gfx/icons.asm': null });
     expect(new Set(assets.map(({ category }) => category))).toEqual(
-      new Set(['characters', 'roofs', 'tilesets']),
+      new Set(['characters', 'palettes', 'roofs', 'tilesets']),
     );
   });
 });

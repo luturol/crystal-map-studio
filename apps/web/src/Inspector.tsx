@@ -42,9 +42,11 @@ const assetProperties = (asset: Asset): [string, string][] => [
   ['Kind', ASSET_LABELS[asset.category]],
   [
     'Colors',
-    asset.colors === 'gray'
-      ? 'Four grays, colored by the game'
-      : 'White, black and two others',
+    {
+      gray: 'Four grays, colored by the game',
+      color: 'White, black and two others',
+      palette: 'Any the game can show',
+    }[asset.colors],
   ],
   ...(asset.users.length > 0
     ? ([['Used by', asset.users.join(', ')]] satisfies [string, string][])

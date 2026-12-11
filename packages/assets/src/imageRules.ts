@@ -1,6 +1,6 @@
 import type { Color } from '@crystal-map-studio/core';
 
-import { decodePng, encodePng, type RgbaImage } from './png';
+import { decodePng, encodePng, type IndexedImage, type RgbaImage } from './png';
 
 /**
  * - `gray`: the four grays, which the game colors with palettes.
@@ -133,3 +133,63 @@ export async function findPaletteProblem(
   if (all.size <= 2) return undefined;
   return `These images share a palette, so besides white and black they may only use two colors in all, but they use ${all.size}: ${some([...all.values()])}. ${parts.length > 4 ? '' : `${parts.join('; ')}.`}`.trim();
 }
+
+/** For images that use fewer colors, so that there are always two to draw with. */
+const SPARE_COLORS: readonly Color[] = [
+  [173, 173, 173],
+  [82, 82, 82],
+];
+
+/** White, the two other colors from light to dark, and black. */
+function fullPalette(middle: readonly Color[]): Color[] {
+  const taken = new Set(middle.map((color) => key(inGame(color))));
+  const spare = SPARE_COLORS.filter((color) => !taken.has(key(inGame(color))));
+  const colors = [...middle, ...spare].slice(0, 2);
+  return [WHITE, ...colors.toSorted((a, b) => luminance(b) - luminance(a)), BLACK];
+}
+
+/**
+ * Reads images to draw on. Those with color get the same palette, if they suit each
+ * other.
+ *
+ * @throws Error with a message for the user if they do not follow the rules.
+ */
+export async function readImages(
+  images: readonly Uint8Array[],
+  kind: ImageColors,
+): Promise<IndexedImage[]> {
+  const decoded = await Promise.all(
+    images.map(async (bytes) => {
+      const image = await decodePng(bytes);
+      return { image, colors: opaqueColors(image) };
+    }),
+  );
+  if (kind === 'gray') {
+    return decoded.map(({ image: { width, height }, colors }) => {
+      const pixels = Uint8Array.from(colors, ([red, green, blue]) => {
+        const number = red === green && green === blue ? GRAYS.indexOf(red) : -1;
+        if (number < 0) throw new Error('It uses colors other than the four grays.');
+        return number;
+      });
+      return { width, height, pixels };
+    });
+  }
+  const shared = middleColors(decoded.flatMap(({ colors }) => colors));
+  return decoded.map(({ image: { width, height }, colors }) => {
+    const middle = shared.size <= 2 ? shared : middleColors(colors);
+    if (middle.size > 2) {
+      throw new Error('It uses more than two colors besides white and black.');
+    }
+    const palette = fullPalette([...middle.values()]);
+    const numbers = new Map(palette.map((color, number) => [key(inGame(color)), number]));
+    const pixels = Uint8Array.from(
+      colors,
+      (color) => numbers.get(key(inGame(color))) ?? 0,
+    );
+    return { width, height, pixels, palette };
+  });
+}
+
+/** Whether the game would show two colors the same. */
+export const isSameColor = (a: Color, b: Color): boolean =>
+  key(inGame(a)) === key(inGame(b));

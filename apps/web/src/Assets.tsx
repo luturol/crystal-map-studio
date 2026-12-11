@@ -1,9 +1,4 @@
-import {
-  describeImage,
-  findPaletteProblem,
-  prepareImage,
-} from '@crystal-map-studio/assets';
-import type { GameMap, Project } from '@crystal-map-studio/core';
+import type { Project } from '@crystal-map-studio/core';
 import {
   ASSET_CATEGORIES,
   loadAssets,
@@ -13,8 +8,8 @@ import {
 } from '@crystal-map-studio/pokecrystal';
 import { useEffect, useRef, useState } from 'react';
 
-import { replaceImage } from './mapEdits';
-import { download } from './platform/download';
+import { cssColor } from './ColorInput';
+import { usePaletteFile } from './PaletteView';
 import type { MapEdits } from './useMapEdits';
 
 export const ASSET_LABELS: Readonly<Record<AssetCategory, string>> = {
@@ -24,11 +19,10 @@ export const ASSET_LABELS: Readonly<Record<AssetCategory, string>> = {
   icons: 'Icons',
   trainers: 'Trainers',
   pokemon: 'Pokémon',
+  palettes: 'Palettes',
 };
 
 const NO_ASSETS: readonly Asset[] = [];
-/** An image is drawn at the largest whole scale that fits this, in pixels. */
-const VIEW_SIZE = 448;
 const THUMBNAIL_SIZE = 96;
 const MAX_SCALE = 8;
 
@@ -122,14 +116,33 @@ function Picture({ bytes, alt, space }: PictureProps) {
   );
 }
 
+/** The first few colors of a palette file. */
+function PaletteColors({
+  files,
+  path,
+}: {
+  readonly files: ProjectFiles;
+  readonly path: string;
+}) {
+  const file = usePaletteFile(files, path);
+  return (
+    <span className="palette-colors">
+      {file?.colors.slice(0, 16).map((color, index) => (
+        <span key={index} style={{ background: cssColor(color) }} />
+      ))}
+    </span>
+  );
+}
+
 interface ThumbnailProps {
   readonly asset: Asset;
   readonly files: ProjectFiles;
   readonly replaced: Uint8Array | undefined;
+  readonly isEdited: boolean;
   readonly onOpen: () => void;
 }
 
-function Thumbnail({ asset, files, replaced, onOpen }: ThumbnailProps) {
+function Thumbnail({ asset, files, replaced, isEdited, onOpen }: ThumbnailProps) {
   const ref = useRef<HTMLButtonElement>(null);
   const [seen, setSeen] = useState(false);
   useEffect(() => {
@@ -154,12 +167,16 @@ function Thumbnail({ asset, files, replaced, onOpen }: ThumbnailProps) {
   return (
     <button ref={ref} type="button" onClick={onOpen}>
       <span className="thumbnail">
-        {bytes && <Picture bytes={bytes} alt="" space={THUMBNAIL_SIZE} />}
+        {asset.colors === 'palette' ? (
+          <PaletteColors files={files} path={asset.path} />
+        ) : (
+          bytes && <Picture bytes={bytes} alt="" space={THUMBNAIL_SIZE} />
+        )}
         {bytes === null && 'Missing'}
       </span>
       <span>
         {asset.name}
-        {replaced && ' (edited)'}
+        {isEdited && ' (edited)'}
       </span>
     </button>
   );
@@ -217,6 +234,7 @@ export function AssetGallery({
                 asset={asset}
                 files={files}
                 replaced={edits.images.get(asset.path)?.current}
+                isEdited={edits.unsaved.files.has(asset.path)}
                 onOpen={() => {
                   onOpen(asset.path);
                 }}
@@ -224,188 +242,6 @@ export function AssetGallery({
             </li>
           ))}
         </ul>
-      </div>
-    </div>
-  );
-}
-
-/** Finds whether an image still suits those it shares a palette with. */
-function usePaletteProblem(
-  asset: Asset,
-  files: ProjectFiles,
-  images: MapEdits['images'],
-  assets: readonly Asset[],
-) {
-  const [problem, setProblem] = useState<string>();
-  useEffect(() => {
-    const { paletteGroup } = asset;
-    if (paletteGroup === undefined) return;
-    let current = true;
-    const check = async () => {
-      const found = new Map<string, Uint8Array>();
-      for (const { path } of assets.filter((one) => one.paletteGroup === paletteGroup)) {
-        const bytes = images.get(path)?.current ?? (await files.read(path));
-        if (bytes) found.set(path, bytes);
-      }
-      return findPaletteProblem(found);
-    };
-    check().then(
-      (result) => {
-        if (current) setProblem(result);
-      },
-      () => undefined, // An image that cannot be read is reported on its own.
-    );
-    return () => {
-      current = false;
-    };
-  }, [asset, files, images, assets]);
-  return problem;
-}
-
-export interface AssetViewProps {
-  readonly asset: Asset;
-  readonly assets: readonly Asset[];
-  readonly maps: readonly GameMap[];
-  readonly files: ProjectFiles;
-  readonly edits: MapEdits;
-  readonly onOpenMap: (id: string) => void;
-  readonly onBack: () => void;
-}
-
-/** One image, which can be replaced or exported. */
-export function AssetView({
-  asset,
-  assets,
-  maps,
-  files,
-  edits,
-  onOpenMap,
-  onBack,
-}: AssetViewProps) {
-  const { path, name } = asset;
-  const file = useFile(files, path);
-  const replaced = edits.images.get(path);
-  const original = replaced?.original ?? file;
-  const bytes = replaced?.current ?? file;
-  const [problem, setProblem] = useState<string>();
-  const input = useRef<HTMLInputElement>(null);
-  const paletteProblem = usePaletteProblem(asset, files, edits.images, assets);
-
-  const apply = (current: Uint8Array) => {
-    if (!original) return;
-    edits.dispatch({
-      type: 'change',
-      place: { kind: 'asset', id: path },
-      change: (before) => replaceImage(before, path, original, current),
-    });
-  };
-  const replace = async (chosen: File) => {
-    if (!original) return;
-    try {
-      const { width, height } = await describeImage(original);
-      const rules = { width, height, colors: asset.colors };
-      apply(await prepareImage(new Uint8Array(await chosen.arrayBuffer()), rules));
-      setProblem(undefined);
-    } catch (error) {
-      setProblem(error instanceof Error ? error.message : String(error));
-    }
-  };
-
-  return (
-    <div className="map-editor">
-      <div className="map-toolbar">
-        <h2>{name}</h2>
-        <button type="button" className="cms-link" onClick={onBack}>
-          All images
-        </button>
-        <button
-          type="button"
-          className="cms-button"
-          disabled={!original}
-          onClick={() => input.current?.click()}
-        >
-          Replace…
-        </button>
-        <button
-          type="button"
-          className="cms-link"
-          disabled={!bytes}
-          onClick={() => {
-            if (bytes) download(`${name.replaceAll(' ', '_')}.png`, bytes, 'image/png');
-          }}
-        >
-          Export PNG
-        </button>
-        {replaced && (
-          <button
-            type="button"
-            className="cms-link"
-            onClick={() => {
-              apply(replaced.original);
-              setProblem(undefined);
-            }}
-          >
-            Restore original
-          </button>
-        )}
-        <input
-          ref={input}
-          type="file"
-          accept="image/png,.png"
-          aria-label="Replacement image"
-          hidden
-          onChange={({ target }) => {
-            const chosen = target.files?.[0];
-            // So that choosing the same file again counts as a change.
-            target.value = '';
-            if (chosen) void replace(chosen);
-          }}
-        />
-      </div>
-      <div aria-live="polite">
-        {problem !== undefined && (
-          <p className="map-notice severity-error">
-            The image was not replaced. {problem}
-          </p>
-        )}
-        {paletteProblem !== undefined && (
-          <p className="map-notice severity-warning">{paletteProblem}</p>
-        )}
-      </div>
-      <div className="gallery" role="group" aria-label="Image" tabIndex={0}>
-        {bytes === null && <p>{path} is missing or could not be read.</p>}
-        {bytes && (
-          <div className="asset-image">
-            <Picture bytes={bytes} alt={name} space={VIEW_SIZE} />
-          </div>
-        )}
-        {asset.colors === 'gray' && (
-          <p>It is shown as it is stored. The game gives it colors.</p>
-        )}
-        {asset.mapIds.length > 0 && (
-          <>
-            <h3>
-              {asset.mapIds.length === 1 ? 'On 1 map' : `On ${asset.mapIds.length} maps`}
-            </h3>
-            <ul className="asset-maps">
-              {maps
-                .filter(({ id }) => asset.mapIds.includes(id))
-                .map((map) => (
-                  <li key={map.id}>
-                    <button
-                      type="button"
-                      className="cms-link"
-                      onClick={() => {
-                        onOpenMap(map.id);
-                      }}
-                    >
-                      {map.name}
-                    </button>
-                  </li>
-                ))}
-            </ul>
-          </>
-        )}
       </div>
     </div>
   );

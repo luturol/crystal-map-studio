@@ -2,7 +2,13 @@
 import type { Color } from '@crystal-map-studio/core';
 import { describe, expect, it } from 'vitest';
 
-import { describeImage, findPaletteProblem, prepareImage } from './imageRules';
+import {
+  describeImage,
+  findPaletteProblem,
+  isSameColor,
+  prepareImage,
+  readImages,
+} from './imageRules';
 import { decodePng, encodePng } from './png';
 
 const WHITE: Color = [255, 255, 255];
@@ -112,5 +118,52 @@ describe('findPaletteProblem', () => {
     const problem = await check(['a', image(RED, BLUE)], ['b', image([0, 200, 0])]);
     expect(problem).toContain('they use 3: #f85030, #283cf8, #00c800');
     expect(problem).toContain('a uses #f85030 and #283cf8; b uses #00c800');
+  });
+});
+
+describe('readImages', () => {
+  it('reads grays as color numbers', async () => {
+    const [read] = await readImages([await image(...grays(0, 255, 85, 170))], 'gray');
+    expect(read).toEqual({ width: 4, height: 1, pixels: Uint8Array.of(3, 0, 2, 1) });
+  });
+
+  it('gives images one palette, from light to dark', async () => {
+    const images = [await image(BLUE, WHITE), await image(RED, BLACK)];
+    const read = await readImages(images, 'color');
+    expect(read.map(({ palette }) => palette)).toEqual(
+      [0, 1].map(() => [WHITE, RED, BLUE, BLACK]),
+    );
+    expect(read.map(({ pixels }) => [...pixels])).toEqual([
+      [2, 0],
+      [1, 3],
+    ]);
+  });
+
+  it('always has two colors to draw with', async () => {
+    const [read] = await readImages([await image(WHITE, RED)], 'color');
+    expect(read?.palette).toHaveLength(4);
+    expect(read?.palette).toContainEqual(RED);
+  });
+
+  it('reads images whose colors do not suit each other on their own', async () => {
+    const green: Color = [0, 200, 0];
+    const images = [await image(RED, BLUE), await image(green)];
+    const read = await readImages(images, 'color');
+    expect(read[0]?.palette).toContainEqual(BLUE);
+    expect(read[1]?.palette).toContainEqual(green);
+  });
+
+  it.each([
+    ['gray' as const, [RED]],
+    ['color' as const, [RED, BLUE, [0, 200, 0] as Color]],
+  ])('refuses others in %s', async (kind, colors) => {
+    await expect(readImages([await image(...colors)], kind)).rejects.toThrow('It uses');
+  });
+});
+
+describe('isSameColor', () => {
+  it('compares what the game keeps', () => {
+    expect(isSameColor(RED, [255, 87, 55])).toBe(true);
+    expect(isSameColor(RED, [247, 80, 48])).toBe(false);
   });
 });

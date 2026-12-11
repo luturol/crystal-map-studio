@@ -111,6 +111,7 @@ describe.skipIf(!root)('a real pokecrystal checkout', () => {
     const problems: string[] = [];
     const groups = new Map<string, Map<string, Uint8Array>>();
     for (const { path, colors, paletteGroup } of assets) {
+      if (colors === 'palette') continue;
       const bytes = await files.read(path);
       if (!bytes) {
         problems.push(`${path} is missing`);
@@ -199,6 +200,7 @@ describe.skipIf(!root)('a real pokecrystal checkout', () => {
       binaries: new Map(),
       collisions: new Map(),
       paletteMaps: new Map(),
+      palettes: new Map(),
     });
     expect(planned.length).toBeGreaterThan(300);
   });

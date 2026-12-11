@@ -17,8 +17,10 @@ import {
   type Project,
 } from '@crystal-map-studio/core';
 import {
+  AsmDocument,
   loadProject,
   planExport,
+  readColors,
   type FileChange,
   type ProjectChanges,
 } from '@crystal-map-studio/pokecrystal';
@@ -58,6 +60,7 @@ async function plan(
     binaries: new Map(),
     collisions: new Map(),
     paletteMaps: new Map(),
+    palettes: new Map(),
     ...extra,
   });
 }
@@ -227,6 +230,20 @@ describe('planExport', () => {
       source(palettes)
         .replace('tilepal 0, GRAY, RED,', 'tilepal 0, GRAY, YELLOW,')
         .replace('tilepal 1, GRAY, GREEN,', 'tilepal 1, GRAY, RED,'),
+    );
+  });
+
+  it('changes colors, and nothing else in their file', async () => {
+    const path = 'gfx/tilesets/roofs.pal';
+    const files = diskFiles(FIXTURE);
+    const document = AsmDocument.fromBytes((await files.read(path)) ?? new Uint8Array());
+    const colors = readColors(document).with(4, [8, 255, 132]);
+    const changes = await plan((project) => project, {
+      palettes: new Map([[path, colors]]),
+    });
+    expect(paths(changes)).toEqual([path]);
+    expect(text(changes, path)).toBe(
+      source(path).replace('RGB 31,00,00, 20', 'RGB 01,31,16, 20'),
     );
   });
 

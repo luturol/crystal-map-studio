@@ -24,6 +24,7 @@ import {
   withValue,
   type TilesetEdits,
 } from './tilesetEdits';
+import { nextStroke } from './stroke';
 import type { MapEdits } from './useMapEdits';
 
 const NO_BLOCKS = new Uint8Array();
@@ -36,9 +37,6 @@ const SHEET_TILES = [0x00, 0x80].flatMap((first) =>
   Array.from({ length: 0x60 }, (_, index) => first + index),
 );
 const SHEET_ROWS = SHEET_TILES.length / SHEET_COLUMNS;
-
-/** Unique for as long as the page is open, as undo needs. */
-let lastStroke = 0;
 
 function useSource(loader: ArtworkLoader, tilesetId: string) {
   const [state, setState] = useState<{ source?: TilesetSource; error?: string }>({});
@@ -401,7 +399,7 @@ export function TilesetStudio({
                       if (event.button !== 0) return;
                       // Otherwise a finger could not move on to other tiles.
                       event.currentTarget.releasePointerCapture(event.pointerId);
-                      stroke.current = ++lastStroke;
+                      stroke.current = nextStroke();
                       place(position);
                     }}
                     onPointerEnter={(event) => {

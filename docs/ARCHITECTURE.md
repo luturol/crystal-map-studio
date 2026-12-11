@@ -128,6 +128,10 @@ includes them, and what uses each. `prepareImage`, in `packages/assets`, checks 
 replacement against the rules for its kind, and encodes it as the project's own images are.
 The artwork loader draws with replaced images, and they are saved like any other edit.
 
+Drawing makes a new PNG with every stroke, so that it can be undone like anything else.
+Those PNGs are not compressed until they are saved, and `imageEdits.ts` remembers what each
+holds, so that none is decoded twice. Pictures that share a palette are recolored together.
+
 ## How edits are saved
 
 1. `planExport`, in `packages/pokecrystal`, compares the project as read with the project as

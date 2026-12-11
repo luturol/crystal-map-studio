@@ -7,6 +7,7 @@ import {
   shiftLinks,
   type BlockChanges,
   type BlockDocument,
+  type Color,
   type EventLimits,
   type GameMap,
   type LinkChanges,
@@ -34,6 +35,13 @@ export interface Edits {
   readonly tilesets: TilesetEdits;
   /** PNGs, by path. */
   readonly images: ReadonlyMap<string, ImageEdit>;
+  /** Every color of palette files, by path. */
+  readonly palettes: ReadonlyMap<string, PaletteEdit>;
+}
+
+export interface PaletteEdit {
+  readonly original: readonly Color[];
+  readonly current: readonly Color[];
 }
 
 export interface ImageEdit {
@@ -47,6 +55,7 @@ export const NO_EDITS: Edits = {
   links: new Map(),
   tilesets: NO_TILESET_EDITS,
   images: new Map(),
+  palettes: new Map(),
 };
 
 export const allMaps = (project: Project): GameMap[] =>
@@ -165,6 +174,23 @@ export function replaceImage(
   return { ...edits, images };
 }
 
+/** Changes one color of a palette file. */
+export function editPalette(
+  edits: Edits,
+  path: string,
+  original: readonly Color[],
+  index: number,
+  color: Color,
+): Edits {
+  const before = edits.palettes.get(path)?.current ?? original;
+  if (same(before[index], color)) return edits;
+  const current = before.with(index, color);
+  const palettes = new Map(edits.palettes);
+  if (same(current, original)) palettes.delete(path);
+  else palettes.set(path, { original, current });
+  return { ...edits, palettes };
+}
+
 export function createMap(edits: Edits, newMap: NewMap): Edits {
   const { width, height, blocksPath } = newMap.map;
   return {
@@ -216,6 +242,7 @@ export function findUnsaved(project: Project, edits: Edits): Unsaved {
   }
   for (const path of changedTilesetFiles(edits.tilesets)) files.add(path);
   for (const path of edits.images.keys()) files.add(path);
+  for (const path of edits.palettes.keys()) files.add(path);
   const before = new Map(allMaps(project).map((map) => [map.id, map]));
   for (const [id, { warps, connections, events }] of edits.links) {
     const map = before.get(id);

@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { AsmDocument } from './asm';
-import { followSpecialPalettes, readColors } from './palettes';
+import { followSpecialPalettes, readColors, readPaletteGroups } from './palettes';
 
 const parse = (text: string) => AsmDocument.fromBytes(new TextEncoder().encode(text));
 
@@ -84,5 +84,38 @@ describe('followSpecialPalettes', () => {
     ['no such routine', 'Other:\n\tret\n'],
   ])('gives up on %s', (_, routine) => {
     expect(follow('TILESET_ICE', 'CAVE', routine)).toBeUndefined();
+  });
+});
+
+describe('readPaletteGroups', () => {
+  it.each([
+    [
+      'whole palettes on lines',
+      '; morn\n\tRGB 1,2,3, 4,5,6 ; gray\n\tRGB 1,2,3, 4,5,6\n\n; day\n; fixed\n\tRGB 1,2,3, 4,5,6\n',
+      [
+        { heading: 'morn', label: 'gray', start: 0, count: 2 },
+        { start: 2, count: 2 },
+        { heading: 'day fixed', start: 4, count: 2 },
+      ],
+    ],
+    [
+      'one color to a line',
+      '; gray\n\tRGB 1, 2, 3\n\tRGB 4, 5, 6\n\n\tRGB 1, 2, 3\n\tRGB 1, 2, 3\n; red\n\tRGB 4, 5, 6\n',
+      [
+        { heading: 'gray', start: 0, count: 2 },
+        { start: 2, count: 2 },
+        { heading: 'red', start: 4, count: 1 },
+      ],
+    ],
+    [
+      'palettes one after another',
+      '\tRGB 1, 2, 3\n'.repeat(6),
+      [
+        { start: 0, count: 4 },
+        { start: 4, count: 2 },
+      ],
+    ],
+  ])('reads %s', (_, text, expected) => {
+    expect(readPaletteGroups(parse(text))).toEqual(expected);
   });
 });

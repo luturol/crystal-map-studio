@@ -22,20 +22,32 @@ export function useMapEdits(source: Project | undefined) {
     () => (source ? findUnsaved(source, edits) : NOTHING_UNSAVED),
     [source, edits],
   );
-  const overrides = useMemo(
+  // What colors depend on, apart from what else is drawn, which changes more often.
+  const colorOverrides = useMemo(
     (): ArtworkOverrides => ({
       ...tilesetOverrides(edits.tilesets),
+      images: new Map(),
+      palettes: new Map(
+        Array.from(edits.palettes, ([path, { current }]) => [path, current] as const),
+      ),
+    }),
+    [edits.tilesets, edits.palettes],
+  );
+  const overrides = useMemo(
+    (): ArtworkOverrides => ({
+      ...colorOverrides,
       images: new Map(
         Array.from(edits.images, ([path, { current }]) => [path, current] as const),
       ),
     }),
-    [edits.tilesets, edits.images],
+    [colorOverrides, edits.images],
   );
   return {
     ...edits,
     edits,
     /** Files with the edits, for drawing. */
     overrides,
+    colorOverrides,
     /** As the files have it. */
     source,
     /** With the edits. */

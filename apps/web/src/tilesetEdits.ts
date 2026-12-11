@@ -85,7 +85,9 @@ export function changedTilesetFiles(edits: TilesetEdits): string[] {
   });
 }
 
-export function tilesetOverrides(edits: TilesetEdits): Omit<ArtworkOverrides, 'images'> {
+export function tilesetOverrides(
+  edits: TilesetEdits,
+): Omit<ArtworkOverrides, 'images' | 'palettes'> {
   const current = <T>(files: ReadonlyMap<string, FileEdit<T>>) =>
     new Map(Array.from(files, ([path, file]) => [path, file.current] as const));
   return {

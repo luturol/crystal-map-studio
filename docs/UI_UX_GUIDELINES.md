@@ -55,23 +55,25 @@ one name everywhere.
 
 ## Keyboard
 
-| Action                          | macOS                       | Windows, Linux         |
-| ------------------------------- | --------------------------- | ---------------------- |
-| Open project folder             | ⌘O                          | Ctrl+O                 |
-| Save changes                    | ⌘S                          | Ctrl+S                 |
-| Toggle project explorer         | ⌘B                          | Ctrl+B                 |
-| Toggle inspector                | ⌘I                          | Ctrl+I                 |
-| Toggle validation               | ⌘J                          | Ctrl+J                 |
-| Undo, redo                      | ⌘Z, ⇧⌘Z                     | Ctrl+Z, Ctrl+Shift+Z   |
-| Paint, fill, rectangle, pick    | P, F, R, I                  | P, F, R, I             |
-| Warps, events, connections      | W, E, N                     | W, E, N                |
-| Move the focused warp or event  | Arrows                      | Arrows                 |
-| Show or hide collision          | C                           | C                      |
-| Move over the map, use the tool | Arrows, Enter or Space      | Arrows, Enter or Space |
-| Pick blocks with any tool       | Right-drag                  | Right-drag             |
-| Cancel a rectangle or pick      | Escape                      | Escape                 |
-| Zoom, with the map focused      | + and −                     | + and −                |
-| Zoom at the pointer             | ⌘ or Ctrl + wheel, or pinch | Ctrl + wheel, or pinch |
+| Action                                            | macOS                       | Windows, Linux         |
+| ------------------------------------------------- | --------------------------- | ---------------------- |
+| Open project folder                               | ⌘O                          | Ctrl+O                 |
+| Draw: pencil, fill, line, rectangle, pick, select | P, F, L, R, I, S            | P, F, L, R, I, S       |
+| Draw: choose a color                              | 1 to 4                      | 1 to 4                 |
+| Save changes                                      | ⌘S                          | Ctrl+S                 |
+| Toggle project explorer                           | ⌘B                          | Ctrl+B                 |
+| Toggle inspector                                  | ⌘I                          | Ctrl+I                 |
+| Toggle validation                                 | ⌘J                          | Ctrl+J                 |
+| Undo, redo                                        | ⌘Z, ⇧⌘Z                     | Ctrl+Z, Ctrl+Shift+Z   |
+| Paint, fill, rectangle, pick                      | P, F, R, I                  | P, F, R, I             |
+| Warps, events, connections                        | W, E, N                     | W, E, N                |
+| Move the focused warp or event                    | Arrows                      | Arrows                 |
+| Show or hide collision                            | C                           | C                      |
+| Move over the map, use the tool                   | Arrows, Enter or Space      | Arrows, Enter or Space |
+| Pick blocks with any tool                         | Right-drag                  | Right-drag             |
+| Cancel a rectangle or pick                        | Escape                      | Escape                 |
+| Zoom, with the map focused                        | + and −                     | + and −                |
+| Zoom at the pointer                               | ⌘ or Ctrl + wheel, or pinch | Ctrl + wheel, or pinch |
 
 Shortcuts appear in menus or tooltips, and do nothing while the user is typing. Those that
 are a single key work only while focus is in the map editor.

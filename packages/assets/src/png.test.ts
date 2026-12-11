@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
 
-import { decodePng, encodePng } from './png';
+import { decodePng, encodePng, encodePngNow } from './png';
 
 /** Wraps data as zlib does, without compressing it. */
 function deflate(data: number[]): Uint8Array {
@@ -126,5 +126,21 @@ describe('encodePng', () => {
     const color = await encodePng({ width: 1, height: 5, pixels, palette });
     expect((await decodePng(color)).height).toBe(5);
     expect((await rgba(color)).slice(4, 12)).toEqual([10, 20, 30, 255, 40, 50, 60, 255]);
+  });
+});
+
+describe('encodePngNow', () => {
+  it('gives the same image as encodePng, whatever its size', async () => {
+    for (const [width, height] of [
+      [5, 3],
+      [128, 96],
+      [1000, 400], // More than one block.
+    ] as const) {
+      const pixels = Uint8Array.from({ length: width * height }, (_, i) => (i * 7) % 4);
+      const image = { width, height, pixels };
+      expect(await decodePng(encodePngNow(image))).toEqual(
+        await decodePng(await encodePng(image)),
+      );
+    }
   });
 });

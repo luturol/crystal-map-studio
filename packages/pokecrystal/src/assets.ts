@@ -8,6 +8,7 @@ import {
   statementsAfter,
 } from './asmData';
 import type { ProjectFiles } from './files';
+import { followSpecialPalettes } from './palettes';
 import { readSpriteEntries, readTable } from './sprites';
 
 export const ASSET_CATEGORIES = [
@@ -17,23 +18,34 @@ export const ASSET_CATEGORIES = [
   'icons',
   'trainers',
   'pokemon',
+  'palettes',
 ] as const;
 export type AssetCategory = (typeof ASSET_CATEGORIES)[number];
 
-/** An image of a project. */
+/** An image, or file of palettes, of a project. */
 export interface Asset {
   readonly path: string;
   readonly category: AssetCategory;
   readonly name: string;
   /** See `ImageColors` in packages/assets. */
-  readonly colors: 'gray' | 'color';
+  readonly colors: 'gray' | 'color' | 'palette';
   /** Images with the same one share a palette when the project is built. */
   readonly paletteGroup?: string;
+  /** The file with its colors, or for Pokémon their shiny colors. */
+  readonly palettePath?: string;
+  /** The palette that a character has unless told otherwise, e.g. `PAL_OW_RED`. */
+  readonly palette?: string;
   /** What the project calls the things that use it, e.g. `SPRITE_LASS`. */
   readonly users: readonly string[];
   /** The maps that show it, by id. */
   readonly mapIds: readonly string[];
 }
+
+const PALETTES = {
+  characters: 'gfx/overworld/npc_sprites.pal',
+  roofs: 'gfx/tilesets/roofs.pal',
+  tilesets: 'gfx/tilesets/bg_tiles.pal',
+} as const;
 
 /** The PNG that a built file is made from. */
 const pngPath = (path: string) =>
@@ -41,7 +53,7 @@ const pngPath = (path: string) =>
 
 const baseName = (path: string) => path.replace(/^.*\//, '').replace(/\.png$/, '');
 
-/** Finds the images of a project, as far as its source can be read. */
+/** Finds the images and palettes of a project, as far as its source can be read. */
 export async function loadAssets(
   files: ProjectFiles,
   project: Project,
@@ -70,6 +82,7 @@ export async function loadAssets(
     picPointers,
     trainerPointers,
     trainerConstants,
+    special,
   ] = await Promise.all(
     [
       'gfx/sprites.asm',
@@ -86,6 +99,7 @@ export async function loadAssets(
       'data/pokemon/pic_pointers.asm',
       'data/trainers/pic_pointers.asm',
       'constants/trainer_constants.asm',
+      'engine/tilesets/tileset_palettes.asm',
     ].map(read),
   );
   if (
@@ -102,7 +116,8 @@ export async function loadAssets(
     !pics ||
     !picPointers ||
     !trainerPointers ||
-    !trainerConstants
+    !trainerConstants ||
+    !special
   ) {
     return [];
   }
@@ -123,9 +138,36 @@ export async function loadAssets(
     });
   };
 
+  const specialFiles = findIncludedFiles(special);
+  const specialPath = (tilesetId: string): string | undefined => {
+    const map = maps.find((candidate) => candidate.tilesetId === tilesetId);
+    const copies = map && followSpecialPalettes(special, tilesetId, map.environment);
+    return specialFiles.get(copies?.[0]?.label ?? '');
+  };
+  const palettes = [
+    [PALETTES.tilesets, 'map colors'],
+    [PALETTES.roofs, 'roof colors'],
+    [PALETTES.characters, 'character colors'],
+    ...Array.from(specialFiles.values(), (path) => [path, undefined] as const),
+  ] as const;
+  for (const [path, name] of palettes) {
+    if (!(await files.read(path))) continue;
+    add({
+      path,
+      category: 'palettes',
+      colors: 'palette',
+      name: name ?? path.replace(/^.*\/|\.pal$/g, '').replaceAll('_', ' '),
+    });
+  }
+
   for (const { id, imagePath } of project.tilesets) {
     add(
-      { path: imagePath, category: 'tilesets', colors: 'gray' },
+      {
+        path: imagePath,
+        category: 'tilesets',
+        colors: 'gray',
+        palettePath: specialPath(id) ?? PALETTES.tilesets,
+      },
       [id],
       maps.filter(({ tilesetId }) => tilesetId === id).map((map) => map.id),
     );
@@ -141,7 +183,12 @@ export async function loadAssets(
         names.some(([name]) => name === roofNames[index + 1]),
       );
       add(
-        { path: pngPath(path), category: 'roofs', colors: 'gray' },
+        {
+          path: pngPath(path),
+          category: 'roofs',
+          colors: 'gray',
+          palettePath: PALETTES.roofs,
+        },
         groups.map(({ id }) => id),
       );
     });
@@ -153,11 +200,18 @@ export async function loadAssets(
       .map(({ id }) => id);
   const entries = readSpriteEntries(sprites);
   for (const [label, path] of findIncludedFiles(spriteFiles)) {
+    const palette = entries.find(({ graphics }) => graphics === label)?.palette;
     const names = spriteNumbers
       .filter(([, number]) => entries[number - 1]?.graphics === label)
       .map(([name]) => name);
     add(
-      { path: pngPath(path), category: 'characters', colors: 'gray' },
+      {
+        path: pngPath(path),
+        category: 'characters',
+        colors: 'gray',
+        palettePath: PALETTES.characters,
+        ...(palette !== undefined && { palette }),
+      },
       names,
       names.flatMap(showing),
     );
@@ -180,7 +234,14 @@ export async function loadAssets(
       .filter(([, number]) => users.includes(monNames[number - 0x80] ?? ''))
       .map(([name]) => name);
     add(
-      { path: pngPath(path), category: 'icons', colors: 'gray' },
+      {
+        path: pngPath(path),
+        category: 'icons',
+        colors: 'gray',
+        palettePath: PALETTES.characters,
+        // As in _GetSpritePalette.
+        palette: 'PAL_OW_RED',
+      },
       users,
       spriteNames.flatMap(showing),
     );
@@ -211,6 +272,7 @@ export async function loadAssets(
       add({ path, category: 'trainers', colors: 'color' }, users);
     } else if (folder) {
       const [, pokemon = '', side = ''] = folder;
+      const paletteGroup = pokemon.startsWith('unown_') ? 'unown' : pokemon;
       const users = speciesPictures.flatMap((pair, index) =>
         pair.some((label) => labels.includes(label))
           ? species.filter(([, number]) => number === index + 1).map(([name]) => name)
@@ -223,7 +285,8 @@ export async function loadAssets(
           colors: 'color',
           name: `${pokemon} ${side}`,
           // All the letters of Unown share one palette.
-          paletteGroup: pokemon.startsWith('unown_') ? 'unown' : pokemon,
+          paletteGroup,
+          palettePath: `gfx/pokemon/${paletteGroup}/shiny.pal`,
         },
         users,
       );

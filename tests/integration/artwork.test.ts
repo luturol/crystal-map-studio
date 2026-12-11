@@ -258,6 +258,7 @@ describe('loadTilesetSource', () => {
     if (!map) throw new Error('No map');
     const overrides = {
       images: new Map<string, Uint8Array>(),
+      palettes: new Map(),
       metatiles: new Map([
         ['data/tilesets/grass_metatiles.bin', new Uint8Array(64).fill(1)],
       ]),
@@ -274,5 +275,32 @@ describe('loadTilesetSource', () => {
     expect(steps[15]?.kind).toBe('water');
     // The files themselves are read again without them.
     expect(pixel(await art.loadMap(map, 1, 'day'), 32, 0)).toEqual(color(0x08 + 1, 1));
+  });
+});
+
+describe('palette overrides', () => {
+  it('recolors maps and characters', async () => {
+    const files = diskFiles(FIXTURE);
+    const project = await loadProject('fixture', files);
+    const loader = createArtworkLoader(files, project);
+    const map = project.mapGroups[0]?.maps[0];
+    if (!map) throw new Error('No map');
+    const list = (length: number) =>
+      Array.from({ length }, (): [number, number, number] => [1, 2, 3]);
+    const overrides = {
+      metatiles: new Map(),
+      collisions: new Map(),
+      paletteMaps: new Map(),
+      images: new Map(),
+      palettes: new Map([
+        ['gfx/tilesets/bg_tiles.pal', list(128)],
+        ['gfx/overworld/npc_sprites.pal', list(128)],
+      ]),
+    };
+    const artwork = await loader.loadMap(map, 1, 'day', undefined, overrides);
+    expect(pixel(artwork, 32, 0)).toEqual([1, 2, 3, 255]);
+    const { names, palettes } = await loader.loadSpritePalettes('day', overrides);
+    expect(names.slice(0, 2)).toEqual(['PAL_OW_RED', 'PAL_OW_BLUE']);
+    expect(palettes[1]).toEqual(list(4));
   });
 });

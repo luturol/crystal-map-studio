@@ -6,8 +6,8 @@ disassembly's source files, never a compiled ROM.
 
 **Status: CMS 2.0, the first stable map editor.** Open a pokecrystal project, edit its maps
 and tilesets, save the result to the project, and build it as usual. Start with the
-[user guide](docs/USER_GUIDE.md). It can also replace the project's images.
-Drawing them comes next: see the
+[user guide](docs/USER_GUIDE.md). It can also draw on
+the project's images and change its palettes. Animations come next: see the
 [roadmap](docs/ROADMAP.md).
 
 ## Principles

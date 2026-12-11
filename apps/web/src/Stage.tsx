@@ -8,9 +8,10 @@ import type {
 import { useState } from 'react';
 
 import { TilesetStudio } from './TilesetStudio';
-import { AssetGallery, AssetView } from './Assets';
+import { AssetGallery } from './Assets';
+import { AssetView } from './AssetView';
+import { PaletteView } from './PaletteView';
 import { MapView } from './MapView';
-import { allMaps } from './mapEdits';
 import { DEFAULT_MAP_VIEW } from './mapViewOptions';
 import type { MapEdits } from './useMapEdits';
 import type { Workspace } from './workspaces';
@@ -107,6 +108,10 @@ export function Stage(props: StageProps) {
   const drawn = ready !== undefined && map !== undefined;
   const studio = ready && project ? props.tileset : undefined;
   const gallery = ready && project && workspace.id === 'assets' && props.files;
+  const closeAsset = () => {
+    if (props.asset) setAssetCategory(props.asset.category);
+    props.onOpenAsset(undefined);
+  };
   return (
     <div
       className={drawn || studio || gallery ? 'stage stage-map' : 'stage'}
@@ -149,21 +154,30 @@ export function Stage(props: StageProps) {
           onViewChange={setView}
           onOpenMap={props.onOpenMap}
         />
-      ) : gallery ? (
+      ) : ready && project && gallery ? (
         props.asset ? (
-          <AssetView
-            key={props.asset.path}
-            asset={props.asset}
-            assets={props.assets}
-            maps={allMaps(project)}
-            files={gallery}
-            edits={edits}
-            onOpenMap={props.onOpenMap}
-            onBack={() => {
-              if (props.asset) setAssetCategory(props.asset.category);
-              props.onOpenAsset(undefined);
-            }}
-          />
+          props.asset.colors === 'palette' ? (
+            <PaletteView
+              key={props.asset.path}
+              asset={props.asset}
+              files={gallery}
+              edits={edits}
+              onBack={closeAsset}
+            />
+          ) : (
+            <AssetView
+              key={props.asset.path}
+              asset={props.asset}
+              assets={props.assets}
+              project={project}
+              loader={ready}
+              files={gallery}
+              edits={edits}
+              onOpenMap={props.onOpenMap}
+              onOpenAsset={props.onOpenAsset}
+              onBack={closeAsset}
+            />
+          )
         ) : (
           <AssetGallery
             assets={props.assets}

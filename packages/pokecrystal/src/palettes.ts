@@ -10,7 +10,7 @@ const PALETTES = 8;
 export const TIMES: readonly TimeOfDay[] = ['morning', 'day', 'night', 'dark'];
 
 /** The Game Boy Color has 5 bits per channel. */
-const to8Bits = (channel: number) => (channel << 3) | (channel >> 2);
+export const to8Bits = (channel: number) => (channel << 3) | (channel >> 2);
 
 /** Reads every color in a `.pal` file. */
 export function readColors(document: AsmDocument): Color[] {
@@ -24,6 +24,55 @@ export function readColors(document: AsmDocument): Color[] {
     }
   }
   return colors;
+}
+
+/** Colors that a palette file keeps together. */
+export interface PaletteGroup {
+  /** What comments say about it. */
+  readonly heading?: string;
+  readonly label?: string;
+  /** The place of its first color in the file. */
+  readonly start: number;
+  readonly count: number;
+}
+
+/** Finds how the colors of a palette file belong together, from its comments and lines. */
+export function readPaletteGroups(document: AsmDocument): PaletteGroup[] {
+  const lines = document.text.split('\n');
+  const comment = (line: number) => /;\s*(.*?)\s*$/.exec(lines[line - 1] ?? '')?.[1];
+  const groups: PaletteGroup[] = [];
+  let start = 0;
+  let previous = 0;
+  for (const { name, args, line } of document.statements) {
+    if (name !== 'RGB') continue;
+    const count = Math.floor(args.length / 3);
+    // The comments on lines of their own, since the last colors.
+    const heading = Array.from(
+      { length: line - previous - 1 },
+      (_, i) => previous + 1 + i,
+    )
+      .filter((number) => /^\s*;/.test(lines[number - 1] ?? ''))
+      .map(comment)
+      .filter((text) => text !== undefined && text !== '')
+      .join(' ');
+    const last = groups.at(-1);
+    // One color to a line, directly below another.
+    const continues =
+      last !== undefined && count === 1 && line === previous + 1 && last.count < COLORS;
+    if (continues) groups[groups.length - 1] = { ...last, count: last.count + 1 };
+    else {
+      const label = comment(line);
+      groups.push({
+        ...(heading !== '' && { heading }),
+        ...(label !== undefined && label !== '' && { label }),
+        start,
+        count,
+      });
+    }
+    start += count;
+    previous = line;
+  }
+  return groups;
 }
 
 /** The colors a map has before roofs and special cases. See `LoadMapPals`. */

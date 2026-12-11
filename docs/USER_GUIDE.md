@@ -66,6 +66,28 @@ white, black and two grays (`#aaaaaa` and `#555555`), because the game colors th
 of trainers and Pokémon may use white, black and any two other colors. A Pokémon's front and
 back must use the same two, so if you change its colors, replace both before saving.
 
+### Draw on images
+
+Choosing an image opens it to draw on, with a pencil (P), fill (F), line (L), rectangle (R),
+color picker (I, or right-click) and selection (S). Keys 1 to 4 choose a color. A selection
+can be dragged, moved with the arrow keys, copied, cut and pasted, even into another image,
+and flipped.
+
+Images of characters and tilesets are shown in the game's colors, which you can turn off.
+
+### Change colors
+
+- **Pokémon and trainers:** use the sliders beside the picture. A Pokémon's front and back
+  change together, and its shiny colors are below.
+- **Everything else:** choose **Palettes** in the Assets tab. These colors are shared, so a
+  change can show in many places.
+
+### If a picture does not fit
+
+The game has almost no room left for pictures of Pokémon and trainers. If building says that
+a section such as "Pics 16" grew too big, find the picture's line in `gfx/pics.asm`, and move
+it below `SECTION "Pics 20", ROMX`, which is empty.
+
 ## Save and build
 
 1. Choose **File → Save changes…** (⌘S or Ctrl+S) and look over the changes.

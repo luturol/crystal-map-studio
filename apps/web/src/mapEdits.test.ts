@@ -10,6 +10,7 @@ import {
   allMaps,
   createMap,
   editLinks,
+  editPalette,
   eventLimits,
   findUnsaved,
   NEW_HISTORY,
@@ -196,6 +197,23 @@ describe('findUnsaved', () => {
     const { files, maps } = findUnsaved(PROJECT, edits);
     expect([...files].toSorted()).toEqual(['maps/A.asm', 'maps/B.asm', 'maps/B2.asm']);
     expect([...maps].toSorted()).toEqual(['A', 'B', 'B2']);
+  });
+
+  it('includes palettes, until they are as they were', () => {
+    const original = [
+      [0, 0, 0],
+      [8, 8, 8],
+    ] as const;
+    const edit = (edits: Edits, red: number) =>
+      editPalette(edits, 'a.pal', original, 1, [red, 8, 8]);
+    const changed = edit(NEW_HISTORY.edits, 16);
+    expect(changed.palettes.get('a.pal')?.current).toEqual([
+      [0, 0, 0],
+      [16, 8, 8],
+    ]);
+    expect([...findUnsaved(PROJECT, changed).files]).toEqual(['a.pal']);
+    expect(edit(changed, 16)).toBe(changed);
+    expect(findUnsaved(PROJECT, edit(changed, 8)).files.size).toBe(0);
   });
 
   it('includes images, until they are restored', () => {
