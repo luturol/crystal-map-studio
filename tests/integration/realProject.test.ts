@@ -2,11 +2,10 @@
 import { readFile, readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 
-import { findLinkProblems } from '@crystal-map-studio/core';
+import { findEventProblems, findLinkProblems } from '@crystal-map-studio/core';
 import {
   AsmDocument,
   createArtworkLoader,
-  loadMapReferences,
   loadProject,
   mapSizeProblem,
 } from '@crystal-map-studio/pokecrystal';
@@ -41,8 +40,7 @@ describe.skipIf(!root)('a real pokecrystal checkout', () => {
     for (const map of project.mapGroups.flatMap((group) => group.maps)) {
       const problem = mapSizeProblem(map, project);
       if (problem) problems.push(`${map.id}: ${problem}`);
-      const { events } = await loadMapReferences(files, map);
-      if (!events) problems.push(`${map.id}: events`);
+      if (!map.events) problems.push(`${map.id}: events`);
     }
     expect(problems).toEqual([]);
   });
@@ -54,6 +52,39 @@ describe.skipIf(!root)('a real pokecrystal checkout', () => {
     expect(findLinkProblems(maps)).toEqual([]);
     expect(maps.flatMap((map) => map.connections ?? []).length).toBeGreaterThan(100);
     expect(maps.flatMap((map) => map.warps ?? []).length).toBeGreaterThan(500);
+  });
+
+  it('understands everything placed on every map, and finds nothing wrong', async () => {
+    const files = diskFiles(directory);
+    const project = await loadProject('real', files);
+    const loader = createArtworkLoader(files, project);
+    const maps = project.mapGroups.flatMap((group) => group.maps);
+    const sprites = new Map(
+      project.mapGroups.flatMap(({ maps: list, outdoorSprites }) =>
+        list
+          .filter(({ environment }) => /^(TOWN|ROUTE)$/.test(environment))
+          .map(({ id }) => [id, outdoorSprites ?? []] as const),
+      ),
+    );
+    const { maxCharacters } = project;
+    // The game itself hides characters outside a few maps.
+    const problems = findEventProblems(maps, { maxCharacters, sprites }).filter(
+      ({ kind, message }) => kind !== 'characters' || !/is outside the map/.test(message),
+    );
+    expect(problems).toEqual([]);
+
+    const characters = maps.flatMap(({ events }) => events?.characters ?? []);
+    expect(characters.length).toBeGreaterThan(1000);
+    expect(characters.filter(({ name }) => !name)).toEqual([]);
+    const undrawn = new Set<string>();
+    for (const character of characters) {
+      const sprite = await loader.loadSprite(character, 'day');
+      if (!sprite) undrawn.add(character.sprite);
+    }
+    // These look different from moment to moment while playing.
+    const { sprites: all } = await loader.loadEventOptions();
+    const special = all.slice(all.indexOf('SPRITE_DAY_CARE_MON_1'));
+    expect([...undrawn].filter((sprite) => !special.includes(sprite))).toEqual([]);
   });
 
   it('understands the collision of every block', async () => {

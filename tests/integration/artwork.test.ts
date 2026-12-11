@@ -137,3 +137,68 @@ describe('loadCollision', () => {
     );
   });
 });
+
+describe('loadSprite', () => {
+  async function loader(replaced?: Parameters<typeof diskFiles>[1]) {
+    const files = diskFiles(FIXTURE, replaced);
+    return createArtworkLoader(files, await loadProject('fixture', files));
+  }
+  const look = { sprite: 'SPRITE_GIRL', movement: 'SPRITEMOVEDATA_RIGHT', palette: '0' };
+  // The fixture's sprite palette p has color c at RGB p, c * 10, 2.
+  const red = (palette: number) => up(palette);
+
+  it('faces the way its movement says, in its own colors', async () => {
+    const sprite = await (await loader()).loadSprite(look, 'day');
+    // The side frame's left half is color 1; facing right, it is mirrored.
+    expect([sprite?.pixels[0], sprite?.pixels[15]]).toEqual([0, 1]);
+    expect(sprite?.palette[1]).toEqual([red(8), up(10), up(2)]);
+  });
+
+  it('changes colors with the time of day and the palette', async () => {
+    const art = await loader();
+    const night = await art.loadSprite(look, 'night');
+    expect(night?.palette[0]?.[0]).toBe(red(16));
+    const blue = await art.loadSprite({ ...look, palette: 'PAL_NPC_BLUE' }, 'day');
+    expect(blue?.palette[0]?.[0]).toBe(red(9));
+  });
+
+  it('shows still sprites and Pokémon', async () => {
+    const art = await loader();
+    expect(
+      (await art.loadSprite({ ...look, sprite: 'SPRITE_BALL' }, 'day'))?.pixels[0],
+    ).toBe(3);
+    expect(
+      (await art.loadSprite({ ...look, sprite: 'SPRITE_MOUSE' }, 'day'))?.pixels[0],
+    ).toBe(1);
+  });
+
+  it.each([
+    ['one that varies', { ...look, sprite: 'SPRITE_VARIES' }, {}],
+    ['none', { ...look, sprite: 'SPRITE_NONE' }, {}],
+    ['an unknown one', { ...look, sprite: 'SPRITE_X' }, {}],
+    ['a missing image', look, { 'gfx/sprites/girl.png': null }],
+  ])('gives nothing for %s', async (_, character, replaced) => {
+    expect(await (await loader(replaced)).loadSprite(character, 'day')).toBeUndefined();
+  });
+
+  it('lists what events can use', async () => {
+    expect(await (await loader()).loadEventOptions()).toEqual({
+      sprites: [
+        'SPRITE_NONE',
+        'SPRITE_GIRL',
+        'SPRITE_BALL',
+        'SPRITE_MOUSE',
+        'SPRITE_VARIES',
+      ],
+      movements: ['SPRITEMOVEDATA_STILL', 'SPRITEMOVEDATA_RIGHT'],
+      palettes: ['PAL_NPC_RED', 'PAL_NPC_BLUE'],
+      characterTypes: ['OBJECTTYPE_SCRIPT', 'OBJECTTYPE_ITEMBALL', 'OBJECTTYPE_TRAINER'],
+      signTypes: ['BGEVENT_READ', 'BGEVENT_ITEM'],
+      flags: ['EVENT_TEST_BALL', 'EVENT_TEST_OTHER'],
+    });
+    const { flags } = await (
+      await loader({ 'constants/event_flags.asm': null })
+    ).loadEventOptions();
+    expect(flags).toEqual([]);
+  });
+});

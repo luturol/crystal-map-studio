@@ -1,49 +1,34 @@
 import {
   countRemovedBlocks,
-  eventsLeftOutside,
+  EVENT_KINDS,
+  leftOutside,
   resizedSize,
-  STEPS_PER_BLOCK,
   type BlockDocument,
+  type Cell,
   type GameMap,
-  type MapEvent,
   type Margins,
   type Project,
 } from '@crystal-map-studio/core';
-import {
-  loadMapReferences,
-  mapSizeProblem,
-  type MapReferences,
-  type ProjectFiles,
-} from '@crystal-map-studio/pokecrystal';
+import { mapSizeProblem, type ProjectFiles } from '@crystal-map-studio/pokecrystal';
 import { Dialog } from '@crystal-map-studio/ui';
 import { useEffect, useState } from 'react';
 
 const SIDES = ['top', 'left', 'right', 'bottom'] as const;
 const LABELS = { top: 'Top', left: 'Left', right: 'Right', bottom: 'Bottom' } as const;
 
-const EVENT_NAMES: Readonly<Record<MapEvent['kind'], string>> = {
-  trigger: 'trigger',
-  sign: 'sign',
-  character: 'character',
-};
-
-interface Loaded {
-  readonly original: Uint8Array;
-  readonly references: readonly {
-    readonly map: GameMap;
-    readonly found: MapReferences;
-  }[];
-}
-
 const plural = (count: number, noun: string) =>
   `${count} ${noun}${count === 1 ? '' : 's'}`;
+
+const EVENT_NOUNS = {
+  characters: 'character',
+  signs: 'sign',
+  triggers: 'trigger',
+} as const;
 
 /** What resizing would affect, for the user. */
 function describeEffects(
   map: GameMap,
   sharing: readonly GameMap[],
-  { references }: Loaded,
-  document: BlockDocument | undefined,
   margins: Margins,
 ): string[] {
   const effects: string[] = [];
@@ -55,34 +40,31 @@ function describeEffects(
     );
   }
   const shifts = margins.left !== 0 || margins.top !== 0;
-  for (const { map: affected, found } of references) {
-    if (!found.events) {
+  for (const affected of [map, ...sharing]) {
+    if (affected.events === undefined) {
       effects.push(
-        `${affected.name}: ${found.eventsPath} could not be read, so check what is placed on it yourself.`,
+        `${affected.name}: its events could not be read, so check them yourself.`,
       );
     } else {
-      const offset = document?.offset ?? { x: 0, y: 0 };
-      // Events are read from the project's file, so earlier resizing is not in it.
-      const events = found.events.map((event) => ({
-        ...event,
-        position: {
-          x: event.position.x + offset.x * STEPS_PER_BLOCK,
-          y: event.position.y + offset.y * STEPS_PER_BLOCK,
-        },
-      }));
-      const outside = eventsLeftOutside(events, map, margins);
+      const outside = EVENT_KINDS.flatMap((kind) => {
+        const { events } = affected;
+        const count = leftOutside<{ readonly position: Cell }>(
+          events?.[kind] ?? [],
+          map,
+          margins,
+        ).length;
+        return count > 0 ? [plural(count, EVENT_NOUNS[kind])] : [];
+      });
       if (outside.length > 0) {
         effects.push(
-          `${affected.name}: outside the new size would be ${outside
-            .map(({ kind, line }) => `a ${EVENT_NAMES[kind]} (line ${line})`)
-            .join(', ')} in ${found.eventsPath}.`,
+          `${affected.name}: ${outside.join(', ')} would be outside the new size.`,
         );
       }
-      if (shifts && events.length > 0) {
-        effects.push(
-          `${affected.name}: its triggers, signs and characters, and positions in its scripts, keep their old positions. Moving them is planned for CMS 1.7.`,
-        );
-      }
+    }
+    if (shifts && affected.script) {
+      effects.push(
+        `${affected.name}: positions in its scripts keep their old values. Check them in ${affected.script.path}.`,
+      );
     }
     if (shifts && affected.warps === undefined) {
       effects.push(
@@ -94,17 +76,11 @@ function describeEffects(
         `${affected.name}: its connections could not be read, so they may no longer line up.`,
       );
     }
-    const next = resizedSize(affected, margins);
-    const lost = (affected.warps ?? []).flatMap(({ position }, index) => {
-      const x = position.x + margins.left * STEPS_PER_BLOCK;
-      const y = position.y + margins.top * STEPS_PER_BLOCK;
-      const inside =
-        x >= 0 &&
-        y >= 0 &&
-        x < next.width * STEPS_PER_BLOCK &&
-        y < next.height * STEPS_PER_BLOCK;
-      return inside ? [] : [index + 1];
-    });
+    const warps = (affected.warps ?? []).map(({ position }, index) => ({
+      position,
+      number: index + 1,
+    }));
+    const lost = leftOutside(warps, map, margins).map(({ number }) => number);
     if (lost.length > 0) {
       effects.push(
         `${affected.name}: ${lost.length === 1 ? 'warp' : 'warps'} ${lost.join(', ')} would be outside the new size.`,
@@ -134,7 +110,7 @@ export function ResizeMapDialog({
   onCancel,
 }: ResizeMapDialogProps) {
   const [values, setValues] = useState({ top: '0', left: '0', right: '0', bottom: '0' });
-  const [loaded, setLoaded] = useState<Loaded | 'failed'>();
+  const [loaded, setLoaded] = useState<Uint8Array | 'failed'>();
   const [sharing] = useState(() =>
     project.mapGroups
       .flatMap(({ maps }) => maps)
@@ -144,16 +120,9 @@ export function ResizeMapDialog({
 
   useEffect(() => {
     let current = true;
-    const load = async (): Promise<Loaded> => {
+    const load = async (): Promise<Uint8Array> => {
       const original = isNew ? undefined : await files.read(target.blocksPath);
-      const affected = isNew ? [] : [target, ...sharing];
-      const references = await Promise.all(
-        affected.map(async (affectedMap) => ({
-          map: affectedMap,
-          found: await loadMapReferences(files, affectedMap),
-        })),
-      );
-      return { original: original ?? new Uint8Array(), references };
+      return original ?? new Uint8Array();
     };
     load().then(
       (result) => {
@@ -166,7 +135,7 @@ export function ResizeMapDialog({
     return () => {
       current = false;
     };
-  }, [files, target, sharing, isNew]);
+  }, [files, target, isNew]);
 
   const number = (text: string) => (/^-?\d+$/.test(text) ? Number(text) : NaN);
   const margins: Margins = {
@@ -188,7 +157,7 @@ export function ResizeMapDialog({
     sharing.some(({ width, height }) => width !== map.width || height !== map.height)
   ) {
     problem = `This map shares ${map.blocksPath} with maps of other sizes, so it cannot be resized.`;
-  } else if (loaded && !document && loaded.original.length < map.width * map.height) {
+  } else if (loaded && !document && loaded.length < map.width * map.height) {
     problem = `This map cannot be resized, because ${map.blocksPath} is too short for it.`;
   } else if (Object.values(margins).some((margin) => Number.isNaN(margin))) {
     problem = 'Enter whole numbers. Negative numbers remove blocks.';
@@ -199,7 +168,7 @@ export function ResizeMapDialog({
   }
   const effects =
     problem === undefined && !unchanged && loaded && loaded !== 'failed'
-      ? describeEffects(map, sharing, loaded, document, margins)
+      ? describeEffects(map, sharing, margins)
       : [];
 
   return (
@@ -210,7 +179,7 @@ export function ResizeMapDialog({
         onSubmit={(event) => {
           event.preventDefault();
           if (problem === undefined && !unchanged && loaded && loaded !== 'failed') {
-            onResize(margins, loaded.original);
+            onResize(margins, loaded);
           }
         }}
       >

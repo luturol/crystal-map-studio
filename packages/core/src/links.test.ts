@@ -39,7 +39,8 @@ const map = (id: string, links: Partial<GameMap> = {}): GameMap => ({
   blocksPath: `${id}.blk`,
   warps: [],
   connections: [],
-  scriptedWarps: [],
+  events: undefined,
+  script: undefined,
   ...links,
 });
 const apply = (maps: readonly GameMap[], changes: LinkChanges) =>

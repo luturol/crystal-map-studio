@@ -1,14 +1,23 @@
-import type { Cell, Warp } from '@crystal-map-studio/core';
-import { useRef, type KeyboardEvent, type PointerEvent } from 'react';
+import type { Cell } from '@crystal-map-studio/core';
+import { useRef, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
 
-export interface WarpMarkersProps {
-  readonly warps: readonly Warp[];
-  readonly selected: number | undefined;
+export interface Marker {
+  readonly id: string;
+  readonly label: string;
+  readonly className: string;
+  /** In steps. */
+  readonly position: Cell;
+  readonly content: ReactNode;
+}
+
+export interface MapMarkersProps {
+  readonly markers: readonly Marker[];
+  readonly selectedId: string | undefined;
   /** The width of a step on screen. */
   readonly stepSize: number;
-  readonly onSelect: (index: number) => void;
+  readonly onSelect: (id: string) => void;
   /** Moves with the same stroke are undone together. */
-  readonly onMove: (index: number, position: Cell, stroke: number) => void;
+  readonly onMove: (id: string, position: Cell, stroke: number) => void;
   readonly newStroke: () => number;
 }
 
@@ -19,69 +28,70 @@ const ARROWS: Partial<Record<string, readonly [number, number]>> = {
   ArrowDown: [0, 1],
 };
 
-/** Warps on the map, which can be dragged or moved with the arrow keys. */
-export function WarpMarkers({
-  warps,
-  selected,
+/** What is placed on a map. Markers can be dragged or moved with the arrow keys. */
+export function MapMarkers({
+  markers,
+  selectedId,
   stepSize,
   onSelect,
   onMove,
   newStroke,
-}: WarpMarkersProps) {
+}: MapMarkersProps) {
   const drag = useRef<{ stroke: number; x: number; y: number; position: Cell }>(
     undefined,
   );
 
-  const onKeyDown = (event: KeyboardEvent, index: number, { position }: Warp) => {
+  const onKeyDown = (event: KeyboardEvent, { id, position }: Marker) => {
     const arrow = ARROWS[event.key];
     if (!arrow || event.ctrlKey || event.metaKey || event.altKey) return;
     event.preventDefault();
     event.stopPropagation();
-    onSelect(index);
-    onMove(index, { x: position.x + arrow[0], y: position.y + arrow[1] }, newStroke());
+    onSelect(id);
+    onMove(id, { x: position.x + arrow[0], y: position.y + arrow[1] }, newStroke());
   };
-  const onPointerMove = (event: PointerEvent, index: number, { position }: Warp) => {
+  const onPointerMove = (event: PointerEvent, { id, position }: Marker) => {
     const start = drag.current;
     if (!start) return;
     const x = start.position.x + Math.round((event.clientX - start.x) / stepSize);
     const y = start.position.y + Math.round((event.clientY - start.y) / stepSize);
-    if (x !== position.x || y !== position.y) onMove(index, { x, y }, start.stroke);
+    if (x !== position.x || y !== position.y) onMove(id, { x, y }, start.stroke);
   };
 
-  return warps.map((warp, index) => (
+  return markers.map((marker) => (
     <button
-      key={index}
+      key={marker.id}
       type="button"
-      className="warp"
-      aria-label={`Warp ${index + 1} to ${warp.destination}`}
-      aria-pressed={index === selected}
+      className={`marker ${marker.className}`}
+      aria-label={marker.label}
+      title={marker.label}
+      aria-pressed={marker.id === selectedId}
       style={{
-        left: warp.position.x * stepSize,
-        top: warp.position.y * stepSize,
+        left: marker.position.x * stepSize,
+        top: marker.position.y * stepSize,
         width: stepSize,
         height: stepSize,
         fontSize: Math.min(16, stepSize * 0.6),
       }}
       onKeyDown={(event) => {
-        onKeyDown(event, index, warp);
+        onKeyDown(event, marker);
       }}
       onClick={() => {
-        onSelect(index);
+        onSelect(marker.id);
       }}
       onPointerDown={(event) => {
         event.stopPropagation();
         if (event.button !== 0) return;
-        onSelect(index);
+        onSelect(marker.id);
         event.currentTarget.setPointerCapture(event.pointerId);
         drag.current = {
           stroke: newStroke(),
           x: event.clientX,
           y: event.clientY,
-          position: warp.position,
+          position: marker.position,
         };
       }}
       onPointerMove={(event) => {
-        onPointerMove(event, index, warp);
+        onPointerMove(event, marker);
       }}
       onPointerUp={() => {
         drag.current = undefined;
@@ -90,7 +100,7 @@ export function WarpMarkers({
         drag.current = undefined;
       }}
     >
-      {index + 1}
+      {marker.content}
     </button>
   ));
 }

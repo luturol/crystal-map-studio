@@ -7,6 +7,7 @@ import {
   shiftLinks,
   type BlockChanges,
   type BlockDocument,
+  type EventLimits,
   type GameMap,
   type LinkChanges,
   type Links,
@@ -39,6 +40,19 @@ export const NO_EDITS: Edits = {
 export const allMaps = (project: Project): GameMap[] =>
   project.mapGroups.flatMap(({ maps }) => maps);
 
+/** What the game allows on a project's maps. */
+export function eventLimits({ maxCharacters, mapGroups }: Project): EventLimits {
+  const sprites = new Map<string, readonly string[]>();
+  for (const { maps, outdoorSprites } of mapGroups) {
+    if (!outdoorSprites) continue;
+    for (const { id, environment } of maps) {
+      // As in CheckOutdoorMap.
+      if (/^(TOWN|ROUTE)$/.test(environment)) sprites.set(id, outdoorSprites);
+    }
+  }
+  return { maxCharacters, sprites };
+}
+
 /** The project as it would be with the edits. */
 export function withEdits(
   project: Project,
@@ -55,11 +69,11 @@ export function withEdits(
   };
   return {
     ...project,
-    mapGroups: project.mapGroups.map(({ id, maps }) => ({
-      id,
+    mapGroups: project.mapGroups.map((group) => ({
+      ...group,
       maps: [
-        ...maps,
-        ...newMaps.filter(({ groupId }) => groupId === id).map(({ map }) => map),
+        ...group.maps,
+        ...newMaps.filter(({ groupId }) => groupId === group.id).map(({ map }) => map),
       ].map(edited),
     })),
   };
@@ -169,10 +183,10 @@ export function findUnsaved(project: Project, edits: Edits): Unsaved {
     ids.add(map.id);
   }
   const before = new Map(allMaps(project).map((map) => [map.id, map]));
-  for (const [id, { warps, connections }] of edits.links) {
+  for (const [id, { warps, connections, events }] of edits.links) {
     const map = before.get(id);
     if (!map) continue; // New, so already counted.
-    if (!same(warps, map.warps)) {
+    if (!same(warps, map.warps) || !same(events, map.events)) {
       files.add(`maps/${map.name}.asm`);
       ids.add(id);
     }

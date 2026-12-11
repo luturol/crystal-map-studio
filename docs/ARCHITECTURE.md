@@ -106,10 +106,9 @@ Editing operations are plain functions in `packages/core`. They never change the
 - A `BlockDocument` holds one block file: its original bytes and its current ones.
   Documents belong to block files rather than maps, because maps can share a file. A map
   whose block file is too short is not editable.
-- `links.ts` edits warps and connections. One edit can change several maps: deleting a warp
+- `links.ts` edits warps, connections, and events: characters, signs and triggers. One edit can change several maps: deleting a warp
   renumbers the warps that lead to later ones, and a connection changes on both sides.
-  Resizing a map moves both along with its blocks, and records how far, which the other
-  events will need when they are saved.
+  Resizing a map moves all of them along with its blocks.
 
 `Edits`, in `apps/web/src/mapEdits.ts`, is everything changed since the project was opened.
 `withEdits` gives the project as it would be; the project as read is never changed. Undo

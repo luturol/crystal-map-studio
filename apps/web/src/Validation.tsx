@@ -1,15 +1,20 @@
-import { findLinkProblems, type Project } from '@crystal-map-studio/core';
+import {
+  findEventProblems,
+  findLinkProblems,
+  type Project,
+} from '@crystal-map-studio/core';
 import { useMemo } from 'react';
 
-import { allMaps } from './mapEdits';
+import { allMaps, eventLimits } from './mapEdits';
 
 const SEVERITY_LABELS = { error: 'Error', warning: 'Warning' } as const;
 
 export function Validation({ project }: { readonly project: Project | undefined }) {
-  const links = useMemo(
-    () => (project ? findLinkProblems(allMaps(project)) : []),
-    [project],
-  );
+  const links = useMemo(() => {
+    if (!project) return [];
+    const maps = allMaps(project);
+    return [...findLinkProblems(maps), ...findEventProblems(maps, eventLimits(project))];
+  }, [project]);
   if (!project) return <p>Open a project to check it for problems.</p>;
   if (project.diagnostics.length === 0 && links.length === 0) {
     return <p>No problems found in the maps and tilesets.</p>;

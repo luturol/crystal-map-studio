@@ -253,7 +253,7 @@
   image-rendering: pixelated;
 }
 
-.warp {
+.marker {
   position: absolute;
   display: grid;
   place-items: center;
@@ -267,14 +267,49 @@
   border: 2px solid #000;
 }
 
-.warp[aria-pressed='true'] {
+.marker.signs {
+  background: #d9c2a5;
+}
+
+.marker.triggers {
+  background: #e6b3f0;
+}
+
+.marker.characters {
+  background: none;
+  border: 0;
+}
+
+.marker.characters span {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  background: #cfe6ff;
+  border: 2px solid #000;
+  box-sizing: border-box;
+}
+
+.marker canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+}
+
+.marker[aria-pressed='true'] {
   color: #fff;
   background: #0b6384;
   border-color: #fff;
   outline: 2px solid #000;
 }
 
-.warp:focus-visible {
+.marker.characters[aria-pressed='true'] {
+  background: rgb(255 255 255 / 55%);
+  outline: 2px solid #000;
+}
+
+.marker:focus-visible {
   outline: 3px solid #fff;
   outline-offset: 0;
   box-shadow: 0 0 0 5px #000;
@@ -303,6 +338,24 @@
 
 .link-list .cms-form {
   padding: var(--space-2) var(--space-1) var(--space-3);
+}
+
+/* With its content, it is as tall as the panel needs. */
+.event-list {
+  flex: none;
+}
+
+.event-list-title {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+}
+
+.event-list-title h3 {
+  margin: 0;
+  font-size: var(--text-md);
+  font-weight: 600;
+  color: var(--text);
 }
 
 .connection {

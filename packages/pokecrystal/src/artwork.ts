@@ -2,7 +2,9 @@ import type {
   Color,
   GameMap,
   MapArtwork,
+  Character,
   Project,
+  SpriteArtwork,
   TileArtwork,
   TilesetCollision,
   TimeOfDay,
@@ -17,11 +19,27 @@ import {
 } from './asmData';
 import { readCollision, readEquates, readPermissions } from './collision';
 import { ProjectFormatError, type ProjectFiles } from './files';
-import { environmentColors, followSpecialPalettes, readColors } from './palettes';
+import { environmentColors, followSpecialPalettes, readColors, TIMES } from './palettes';
 import { decodeGrayscalePng, splitTiles } from './png';
+import { initialFacing, readSpriteEntries, readTable, standingFrame } from './sprites';
 
 const PATHS = {
   collisionConstants: 'constants/collision_constants.asm',
+  eventFlags: 'constants/event_flags.asm',
+  icons: 'gfx/icons.asm',
+  iconConstants: 'constants/icon_constants.asm',
+  iconPointers: 'data/icon_pointers.asm',
+  monIcons: 'data/pokemon/menu_icons.asm',
+  monSprites: 'data/sprites/sprite_mons.asm',
+  movements: 'data/sprites/map_objects.asm',
+  movementConstants: 'constants/map_object_constants.asm',
+  pokemonConstants: 'constants/pokemon_constants.asm',
+  scriptConstants: 'constants/script_constants.asm',
+  spriteColors: 'gfx/overworld/npc_sprites.pal',
+  spriteConstants: 'constants/sprite_constants.asm',
+  spriteDataConstants: 'constants/sprite_data_constants.asm',
+  spriteFiles: 'gfx/sprites.asm',
+  sprites: 'data/sprites/sprites.asm',
   collisionPermissions: 'data/collision/collision_permissions.asm',
   environmentConstants: 'constants/map_data_constants.asm',
   environmentColors: 'data/maps/environment_colors.asm',
@@ -42,7 +60,27 @@ const TILES_PER_BANK = 0x60;
 const FIRST_ROOF_TILE = 0x0a;
 const ROOF_TILES = 9;
 
+/** Names that a project's events can use. Empty where they could not be read. */
+export interface EventOptions {
+  readonly sprites: readonly string[];
+  readonly movements: readonly string[];
+  readonly palettes: readonly string[];
+  readonly characterTypes: readonly string[];
+  readonly signTypes: readonly string[];
+  readonly flags: readonly string[];
+}
+
+/** From `$80` sprites are Pokémon, and from `$e0` they are only known while playing. */
+const FIRST_POKEMON_SPRITE = 0x80;
+const FIRST_SPECIAL_SPRITE = 0xe0;
+
 export interface ArtworkLoader {
+  /** `undefined` if what it looks like is not known. */
+  loadSprite(
+    character: Pick<Character, 'sprite' | 'movement' | 'palette'>,
+    time: TimeOfDay,
+  ): Promise<SpriteArtwork | undefined>;
+  loadEventOptions(): Promise<EventOptions>;
   /**
    * @param group The map's group, counted from 1.
    * @param blocks Used in place of the map's file, which a new map does not have.
@@ -133,6 +171,69 @@ export function createArtworkLoader(
       }
     });
   const colors = async (path: string) => readColors(await asm(path));
+
+  const image = (path: string) =>
+    once(`image:${path}`, async () => decodeGrayscalePng(await read(path)));
+
+  const constants = async (path: string, prefix: string) =>
+    readConstants(await asm(path), prefix);
+
+  /** The PNG of a sprite, and its own palette. */
+  async function findSprite(sprite: string) {
+    const number = (await constants(PATHS.spriteConstants, 'SPRITE_')).get(sprite);
+    if (!number || number >= FIRST_SPECIAL_SPRITE) return undefined;
+    const png = (path: string | undefined) => path?.replace(/\.2bpp$/, '.png');
+    if (number < FIRST_POKEMON_SPRITE) {
+      const entry = readSpriteEntries(await asm(PATHS.sprites))[number - 1];
+      if (!entry) return undefined;
+      const path = findIncludedFiles(await asm(PATHS.spriteFiles)).get(entry.graphics);
+      return { path: png(path), isStill: entry.isStill, palette: entry.palette };
+    }
+    // As in GetMonSprite and LoadOverworldMonIcon.
+    const species = readTable(await asm(PATHS.monSprites), 'SpriteMons', 'db')[
+      number - FIRST_POKEMON_SPRITE
+    ];
+    const speciesNumber = (await constants(PATHS.pokemonConstants, '')).get(
+      species ?? '',
+    );
+    const icon =
+      speciesNumber === undefined
+        ? undefined
+        : readTable(await asm(PATHS.monIcons), 'MonMenuIcons', 'db')[speciesNumber - 1];
+    const iconNumber = (await constants(PATHS.iconConstants, 'ICON_')).get(icon ?? '');
+    const label =
+      iconNumber === undefined
+        ? undefined
+        : readTable(await asm(PATHS.iconPointers), 'IconPointers', 'dw')[iconNumber];
+    const path = findIncludedFiles(await asm(PATHS.icons)).get(label ?? '');
+    return { path: png(path), isStill: true, palette: 'PAL_OW_RED' };
+  }
+
+  async function loadSprite(
+    { sprite, movement, palette }: Pick<Character, 'sprite' | 'movement' | 'palette'>,
+    time: TimeOfDay,
+  ): Promise<SpriteArtwork | undefined> {
+    const found = await findSprite(sprite);
+    if (!found?.path) return undefined;
+    const movementNumber = (
+      await constants(PATHS.movementConstants, 'SPRITEMOVEDATA_')
+    ).get(movement);
+    const facing =
+      found.isStill || movementNumber === undefined
+        ? 'down'
+        : initialFacing(await asm(PATHS.movements), movementNumber);
+    const pixels = standingFrame(await image(found.path), facing);
+
+    const document = await asm(PATHS.spriteDataConstants);
+    // PAL_NPC_* are 8 more than the palette, so that 0 can mean the sprite's own.
+    const paletteNumber =
+      readConstants(document, 'PAL_NPC_').get(palette) ??
+      readConstants(document, 'PAL_OW_').get(found.palette) ??
+      0;
+    const first = (TIMES.indexOf(time) * PALETTES + (paletteNumber & 7)) * COLORS;
+    const list = (await colors(PATHS.spriteColors)).slice(first, first + COLORS);
+    return pixels && list.length === COLORS ? { pixels, palette: list } : undefined;
+  }
 
   async function paletteNumbers() {
     return readConstants(await asm(PATHS.tilesetConstants), 'PAL_BG_');
@@ -250,7 +351,28 @@ export function createArtworkLoader(
     );
   }
 
+  /** Constants with a prefix, or none if the file cannot be read. */
+  const names = (path: string, prefix: string) =>
+    constants(path, prefix).then(
+      (found) => [...found.keys()],
+      () => [],
+    );
+
   return {
+    loadSprite: (character, time) => loadSprite(character, time).catch(() => undefined),
+    loadEventOptions: () =>
+      once('eventOptions', async () => {
+        const [sprites, movements, palettes, characterTypes, signTypes, flags] =
+          await Promise.all([
+            names(PATHS.spriteConstants, 'SPRITE_'),
+            names(PATHS.movementConstants, 'SPRITEMOVEDATA_'),
+            names(PATHS.spriteDataConstants, 'PAL_NPC_'),
+            names(PATHS.scriptConstants, 'OBJECTTYPE_'),
+            names(PATHS.scriptConstants, 'BGEVENT_'),
+            names(PATHS.eventFlags, 'EVENT_'),
+          ]);
+        return { sprites, movements, palettes, characterTypes, signTypes, flags };
+      }),
     loadBlocks: read,
     async loadCollision(tilesetId) {
       const tileset = project.tilesets.find(({ id }) => id === tilesetId);

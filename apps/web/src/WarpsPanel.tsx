@@ -78,7 +78,7 @@ function WarpDetails({
       ) ?? false,
   );
   const scripts = maps
-    .flatMap(({ scriptedWarps }) => scriptedWarps)
+    .flatMap(({ scriptedWarps }) => scriptedWarps ?? [])
     .filter((script) => script.mapId === map.id && script.warp > index);
   const unreadable = maps.filter(({ warps }) => warps === undefined).length;
   return (

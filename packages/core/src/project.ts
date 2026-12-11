@@ -1,5 +1,19 @@
 import type { Links, ScriptedWarp } from './links';
 
+export interface ScriptLabel {
+  readonly name: string;
+  readonly kind: 'script' | 'trainer' | 'item' | 'hidden item' | 'condition';
+}
+
+/** What a map's script file offers its events. */
+export interface MapScript {
+  readonly path: string;
+  readonly labels: readonly ScriptLabel[];
+  readonly scenes: readonly string[];
+  /** Where scripts use the map's characters, by name. */
+  readonly mentions: readonly { readonly name: string; readonly line: number }[];
+}
+
 /** A problem found in the user's project, for them to see and fix. */
 export interface Diagnostic {
   readonly severity: 'error' | 'warning';
@@ -27,14 +41,18 @@ export interface GameMap extends Links {
   readonly borderBlock: string;
   /** Several maps may share one file, so editing one can change the others. */
   readonly blocksPath: string;
-  /** In its scripts. */
-  readonly scriptedWarps: readonly ScriptedWarp[];
+  /** Absent for a new map, or if the file could not be read. */
+  readonly script: MapScript | undefined;
+  /** In its scripts. Absent if there are none. */
+  readonly scriptedWarps?: readonly ScriptedWarp[];
   /** Absent if the lighting follows the clock. */
   readonly fixedTime?: TimeOfDay;
 }
 
 export interface MapGroup {
   readonly id: string;
+  /** The only sprites its outdoor maps can show, if known. */
+  readonly outdoorSprites?: readonly string[];
   readonly maps: readonly GameMap[];
 }
 
@@ -51,6 +69,7 @@ export interface Project {
   readonly name: string;
   /** Bytes the game has for a map's blocks and its surroundings. */
   readonly blockBufferSize: number;
+  readonly maxCharacters: number;
   readonly mapGroups: readonly MapGroup[];
   readonly tilesets: readonly Tileset[];
   readonly diagnostics: readonly Diagnostic[];

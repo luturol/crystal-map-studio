@@ -10,7 +10,10 @@ import type {
 import { AsmDocument, parseNumber, type AsmStatement } from './asm';
 import { findIncludedFiles, readConstants } from './asmData';
 import { ProjectFormatError, type ProjectFiles } from './files';
+import { readEquates } from './collision';
+import { readEvents, readScript } from './events';
 import { readConnections, readScriptedWarps, readWarps } from './links';
+import { readOutdoorSprites } from './sprites';
 
 /** Maps whose lighting ignores the clock. `PALETTE_AUTO` is absent: it follows it. */
 const FIXED_TIMES: Readonly<Record<string, TimeOfDay>> = {
@@ -35,6 +38,9 @@ type Sources = Readonly<Record<SourceName, AsmDocument>>;
 
 /** In `ram/wram.asm`, as upstream has it. */
 const DEFAULT_BLOCK_BUFFER = 1300;
+
+/** In `constants/map_object_constants.asm`, as upstream has it. */
+const DEFAULT_OBJECTS = 16;
 
 const METATILE_BYTES = 16;
 
@@ -114,21 +120,42 @@ function findMacro(
   });
 }
 
+async function readOptional(
+  files: ProjectFiles,
+  path: string,
+): Promise<AsmDocument | undefined> {
+  const bytes = await files.read(path);
+  try {
+    return bytes && AsmDocument.fromBytes(bytes);
+  } catch {
+    return undefined; // Not text.
+  }
+}
+
+function outdoorSpritesOf(document: AsmDocument | undefined, group: number) {
+  const outdoorSprites = document && readOutdoorSprites(document, group);
+  return outdoorSprites && { outdoorSprites };
+}
+
+/** The player is an object too. */
+async function loadMaxCharacters(files: ProjectFiles): Promise<number> {
+  const document = await readOptional(files, 'constants/map_object_constants.asm');
+  const objects = document && readEquates(document).get('NUM_OBJECTS');
+  return (objects ?? DEFAULT_OBJECTS) - 1;
+}
+
 /** Adds what is in a map's script file, as far as it can be read. */
 async function withScript(files: ProjectFiles, map: GameMap): Promise<GameMap> {
   const path = `maps/${map.name}.asm`;
-  const bytes = await files.read(path);
-  try {
-    if (!bytes) return map;
-    const document = AsmDocument.fromBytes(bytes);
-    return {
-      ...map,
-      warps: readWarps(document),
-      scriptedWarps: readScriptedWarps(document, path),
-    };
-  } catch {
-    return map; // Not text.
-  }
+  const document = await readOptional(files, path);
+  if (!document) return map;
+  return {
+    ...map,
+    warps: readWarps(document),
+    events: readEvents(document),
+    script: readScript(document, path),
+    scriptedWarps: readScriptedWarps(document, path),
+  };
 }
 
 async function loadMaps(
@@ -228,7 +255,8 @@ async function loadMaps(
       blocksPath,
       warps: undefined, // Read below.
       connections: connections.get(id),
-      scriptedWarps: [],
+      events: undefined,
+      script: undefined,
       ...(fixedTime && { fixedTime }),
     };
     group.maps.push(map);
@@ -261,9 +289,11 @@ async function loadMaps(
       }
     }),
   );
+  const outdoorSprites = await readOptional(files, 'data/maps/outdoor_sprites.asm');
   return Promise.all(
-    groups.map(async ({ id, maps }) => ({
+    groups.map(async ({ id, maps }, index) => ({
       id,
+      ...outdoorSpritesOf(outdoorSprites, index + 1),
       maps: await Promise.all(maps.map((map) => withScript(files, map))),
     })),
   );
@@ -374,6 +404,7 @@ export async function loadProject(name: string, files: ProjectFiles): Promise<Pr
   );
   return {
     name,
+    maxCharacters: await loadMaxCharacters(files),
     blockBufferSize: await loadBlockBufferSize(files),
     mapGroups,
     tilesets,

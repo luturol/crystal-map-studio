@@ -1,4 +1,5 @@
 import type { Cell, Size } from './blockEditing';
+import type { EventKind, MapEvents } from './events';
 import type { GameMap } from './project';
 import { STEPS_PER_BLOCK, type Margins } from './resizing';
 
@@ -47,6 +48,7 @@ export interface ScriptedWarp {
 export interface Links {
   readonly warps: readonly Warp[] | undefined;
   readonly connections: readonly Connection[] | undefined;
+  readonly events: MapEvents | undefined;
 }
 
 export type LinkChanges = ReadonlyMap<string, Links>;
@@ -62,12 +64,27 @@ class Changes {
 
   get(id: string): Links {
     const links = this.result.get(id) ?? this.#maps.get(id);
-    return { warps: links?.warps, connections: links?.connections };
+    return {
+      warps: links?.warps,
+      connections: links?.connections,
+      events: links?.events,
+    };
   }
 
   editWarps(id: string, edit: (warps: readonly Warp[]) => readonly Warp[]): void {
     const links = this.get(id);
     if (links.warps) this.result.set(id, { ...links, warps: edit(links.warps) });
+  }
+
+  editEvents<K extends EventKind>(
+    id: string,
+    kind: K,
+    edit: (events: MapEvents[K]) => readonly MapEvents[K][number][],
+  ): void {
+    const links = this.get(id);
+    if (!links.events) return;
+    const events = { ...links.events, [kind]: edit(links.events[kind]) };
+    this.result.set(id, { ...links, events });
   }
 
   editConnections(
@@ -150,6 +167,42 @@ export function deleteWarp(
   return changes.result;
 }
 
+export function addEvent<K extends EventKind>(
+  maps: readonly GameMap[],
+  id: string,
+  kind: K,
+  event: MapEvents[K][number],
+): LinkChanges {
+  const changes = new Changes(maps);
+  changes.editEvents(id, kind, (events) => [...events, event]);
+  return changes.result;
+}
+
+export function changeEvent<K extends EventKind>(
+  maps: readonly GameMap[],
+  id: string,
+  kind: K,
+  index: number,
+  change: Partial<MapEvents[K][number]>,
+): LinkChanges {
+  const changes = new Changes(maps);
+  changes.editEvents(id, kind, (events) =>
+    events.map((event, at) => (at === index ? { ...event, ...change } : event)),
+  );
+  return changes.result;
+}
+
+export function deleteEvent(
+  maps: readonly GameMap[],
+  id: string,
+  kind: EventKind,
+  index: number,
+): LinkChanges {
+  const changes = new Changes(maps);
+  changes.editEvents(id, kind, (events) => events.filter((_, at) => at !== index));
+  return changes.result;
+}
+
 /** Connects two maps, both ways, in place of any other connections on those sides. */
 export function connectMaps(
   maps: readonly GameMap[],
@@ -187,16 +240,19 @@ export function shiftLinks(
 ): LinkChanges {
   const changes = new Changes(maps);
   if (left === 0 && top === 0) return changes.result;
+  const move = <T extends { readonly position: Cell }>(items: readonly T[]): T[] =>
+    items.map((item) => ({
+      ...item,
+      position: {
+        x: item.position.x + left * STEPS_PER_BLOCK,
+        y: item.position.y + top * STEPS_PER_BLOCK,
+      },
+    }));
   for (const id of ids) {
-    changes.editWarps(id, (warps) =>
-      warps.map((warp) => ({
-        ...warp,
-        position: {
-          x: warp.position.x + left * STEPS_PER_BLOCK,
-          y: warp.position.y + top * STEPS_PER_BLOCK,
-        },
-      })),
-    );
+    changes.editWarps(id, move);
+    changes.editEvents(id, 'characters', move);
+    changes.editEvents(id, 'signs', move);
+    changes.editEvents(id, 'triggers', move);
     for (const connection of changes.get(id).connections ?? []) {
       const { direction, mapId } = connection;
       const moved = direction === 'north' || direction === 'south' ? left : top;

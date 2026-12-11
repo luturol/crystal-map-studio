@@ -6,6 +6,7 @@ Follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- CMS 1.7: place and edit characters, signs and triggers.
 - CMS 1.6: edit warps and map connections. Undo now covers the whole project.
 - CMS 1.5: show collision over maps and blocks.
 - CMS 1.4: create and resize maps within the game's limits, with a list of what resizing

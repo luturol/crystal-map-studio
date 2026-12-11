@@ -10,6 +10,7 @@ import {
   allMaps,
   createMap,
   editLinks,
+  eventLimits,
   findUnsaved,
   NEW_HISTORY,
   paintBlocks,
@@ -34,12 +35,14 @@ const map = (id: string, extra: Partial<GameMap> = {}): GameMap => ({
   blocksPath: `${id}.blk`,
   warps: [{ position: { x: 0, y: 0 }, destination: 'B', destinationWarp: 1 }],
   connections: [],
-  scriptedWarps: [],
+  events: undefined,
+  script: undefined,
   ...extra,
 });
 const PROJECT: Project = {
   name: 'p',
   blockBufferSize: 1300,
+  maxCharacters: 15,
   tilesets: [],
   diagnostics: [],
   mapGroups: [
@@ -152,6 +155,32 @@ describe('new maps', () => {
     const removed = removeMap(connected, PROJECT, added);
     expect(find(removed, 'A')?.connections).toEqual([]);
     expect(findUnsaved(PROJECT, removed).files.size).toBe(0);
+  });
+});
+
+describe('withEdits', () => {
+  it('keeps everything else about a project', () => {
+    const project = {
+      ...PROJECT,
+      mapGroups: PROJECT.mapGroups.map((group) => ({ ...group, outdoorSprites: ['S'] })),
+    };
+    expect(withEdits(project, NEW_HISTORY.edits)).toEqual(project);
+  });
+});
+
+describe('eventLimits', () => {
+  it('limits sprites only outdoors, and only where the list is known', () => {
+    const group = (id: string, extra: object) => ({
+      id,
+      maps: [map(`${id}1`), map(`${id}2`, { environment: 'CAVE' })],
+      ...extra,
+    });
+    const limits = eventLimits({
+      ...PROJECT,
+      mapGroups: [group('G', { outdoorSprites: ['S'] }), group('H', {})],
+    });
+    expect(limits.maxCharacters).toBe(15);
+    expect([...limits.sprites]).toEqual([['G1', ['S']]]);
   });
 });
 

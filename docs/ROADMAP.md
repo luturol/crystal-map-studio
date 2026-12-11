@@ -12,9 +12,9 @@ Each phase is approved, implemented and accepted before the next begins.
 | CMS 1.3     | Visual map editing               | Complete          |
 | CMS 1.4     | Map creation and resizing        | Complete          |
 | CMS 1.5     | Collision visualization          | Complete          |
-| CMS 1.6     | Warps and map connections        | Awaiting approval |
-| CMS 1.7     | NPC and event placement          | Next              |
-| CMS 1.8     | Tileset and metatile studio      | Planned           |
+| CMS 1.6     | Warps and map connections        | Complete          |
+| CMS 1.7     | NPC and event placement          | Awaiting approval |
+| CMS 1.8     | Tileset and metatile studio      | Next              |
 | CMS 1.9     | Validation and repository export | Planned           |
 | **CMS 2.0** | First stable map editor          | Planned           |
 

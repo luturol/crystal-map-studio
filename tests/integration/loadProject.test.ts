@@ -3,7 +3,6 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import {
-  loadMapReferences,
   loadProject,
   mapNameProblem,
   ProjectFormatError,
@@ -23,7 +22,7 @@ describe('loadProject', () => {
       ['MEADOW', ['TEST_FIELD', 'TEST_HOUSE_A']],
       ['COAST', ['TEST_HOUSE_B', 'TEST_BEACH']],
     ]);
-    expect(mapGroups[0]?.maps[0]).toEqual({
+    expect(mapGroups[0]?.maps[0]).toMatchObject({
       id: 'TEST_FIELD',
       name: 'TestField',
       width: 4,
@@ -38,7 +37,6 @@ describe('loadProject', () => {
         { position: { x: 6, y: 1 }, destination: 'TEST_HOUSE_A', destinationWarp: 1 },
       ],
       connections: [{ direction: 'east', mapId: 'TEST_BEACH', offset: 0 }],
-      scriptedWarps: [],
     });
   });
 
@@ -71,20 +69,26 @@ describe('loadProject', () => {
     expect((await load({ 'ram/wram.asm': text })).blockBufferSize).toBe(expected);
   });
 
-  it('finds what depends on the size of a map', async () => {
-    const find = async (id: string, replaced?: Parameters<typeof diskFiles>[1]) => {
-      const { mapGroups } = await load();
-      const map = mapGroups.flatMap(({ maps }) => maps).find((m) => m.id === id);
-      if (!map) throw new Error(`No ${id}`);
-      return loadMapReferences(diskFiles(FIXTURE, replaced), map);
-    };
-    expect(await find('TEST_FIELD')).toEqual({
-      eventsPath: 'maps/TestField.asm',
-      events: [{ kind: 'character', position: { x: 1, y: 5 }, line: 8 }],
+  it('reads what is placed on a map', async () => {
+    const { mapGroups, maxCharacters } = await load();
+    const field = mapGroups[0]?.maps[0];
+    expect(maxCharacters).toBe(15);
+    expect(field?.events?.characters.map(({ name, sprite }) => [name, sprite])).toEqual([
+      ['TESTFIELD_GIRL', 'SPRITE_GIRL'],
+      ['TESTFIELD_BALL', 'SPRITE_BALL'],
+    ]);
+    expect(field?.events?.signs).toHaveLength(1);
+    expect(field?.events?.triggers).toHaveLength(1);
+    expect(mapGroups.map(({ outdoorSprites }) => outdoorSprites)).toEqual([
+      ['SPRITE_GIRL', 'SPRITE_BALL'],
+      ['SPRITE_BALL'],
+    ]);
+    const other = await load({
+      'constants/map_object_constants.asm': 'DEF NUM_OBJECTS EQU 20\n',
+      'data/maps/outdoor_sprites.asm': null,
     });
-    expect((await find('TEST_BEACH')).events).toBeUndefined();
-    const unclear = { 'maps/TestField.asm': '\tbg_event WIDTH, 1, BGEVENT_READ, Sign\n' };
-    expect((await find('TEST_FIELD', unclear)).events).toBeUndefined();
+    expect(other.maxCharacters).toBe(19);
+    expect(other.mapGroups[0]?.outdoorSprites).toBeUndefined();
   });
 
   it('knows which map names are taken', async () => {

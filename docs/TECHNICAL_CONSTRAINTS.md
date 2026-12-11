@@ -128,12 +128,27 @@ Caves have wild Pokémon on ordinary floor, which the editor does not show.
 | The 3 nearest rows or columns of a connected map are shown, drawn with the _current_ map's tileset            | `FillMapConnections`, `home/map.asm`       |
 | At the corners, later connections cover earlier ones                                                          | `FillMapConnections`                       |
 
+## Answered in CMS 1.7
+
+| Fact                                                                                                     | Source                                                    |
+| -------------------------------------------------------------------------------------------------------- | --------------------------------------------------------- |
+| A map can have 15 characters: `NUM_OBJECTS` less the player. Upstream does not check this; the fork does | `constants/map_object_constants.asm`, `def_object_events` |
+| Scripts know characters by constants, declared after `object_const_def` in the same order                | `maps/*.asm`                                              |
+| Maps that are `TOWN` or `ROUTE` can show only the sprites listed for their group                         | `AddOutdoorSprites`, `data/maps/outdoor_sprites.asm`      |
+| A walking or standing sprite sheet begins with frames facing down, up and left. Right is left, mirrored  | `data/sprites/facings.asm`                                |
+| Sprites from `$80` are Pokémon, drawn with their party icon and always in the red palette                | `GetMonSprite`, `_GetSpritePalette`                       |
+| Sprites from `$e0` depend on the state of the game, so the editor shows a question mark                  | `GetMonSprite`                                            |
+| Palette 0 means the sprite's own; others are `PAL_NPC_*`, 8 more than the palette number                 | `constants/sprite_data_constants.asm`                     |
+| The game hides a character outside a map at least once, in Goldenrod's Pokémon Center                    | `maps/GoldenrodPokecenter1F.asm`                          |
+
+Indoors, the game also limits how many different sprites fit in video memory. The editor
+does not check that.
+
 ## To research
 
 | Question                                                                      | Before       |
 | ----------------------------------------------------------------------------- | ------------ |
 | Which other popular forks should be supported?                                | CMS 2.0      |
-| What happens at the upper limit of objects per map upstream?                  | CMS 1.7      |
 | How much ROM bank space do new maps and tilesets need, and where can they go? | CMS 1.8, 1.9 |
 | What must change to register a new tileset?                                   | CMS 1.8      |
 | What OAM and VRAM limits apply to sprites on screen?                          | CMS 2.4      |

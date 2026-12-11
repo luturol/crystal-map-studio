@@ -38,26 +38,19 @@ export function countRemovedBlocks(size: Size, margins: Margins): number {
   return size.width * size.height - kept;
 }
 
-/** Something placed on a map, other than a warp. */
-export interface MapEvent {
-  readonly kind: 'trigger' | 'sign' | 'character';
-  /** In steps: there are two to a block. */
-  readonly position: Cell;
-  readonly line: number;
-}
-
+/** Steps are what the player and everything placed on a map move by. */
 export const STEPS_PER_BLOCK = 2;
 
-/** Events that are on the map now but would not be after resizing. */
-export function eventsLeftOutside(
-  events: readonly MapEvent[],
+/** Positions, in steps, that are on the map now but would not be after resizing. */
+export function leftOutside<T extends { readonly position: Cell }>(
+  items: readonly T[],
   size: Size,
   margins: Margins,
-): MapEvent[] {
+): T[] {
   const on = ({ width, height }: Size, x: number, y: number) =>
     x >= 0 && y >= 0 && x < width * STEPS_PER_BLOCK && y < height * STEPS_PER_BLOCK;
   const next = resizedSize(size, margins);
-  return events.filter(
+  return items.filter(
     ({ position: { x, y } }) =>
       on(size, x, y) &&
       !on(next, x + margins.left * STEPS_PER_BLOCK, y + margins.top * STEPS_PER_BLOCK),

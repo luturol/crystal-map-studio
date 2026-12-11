@@ -2,6 +2,8 @@ export type { Color, MapArtwork, TileArtwork, TilesetArtwork } from './artwork';
 export type {
   Diagnostic,
   GameMap,
+  MapScript,
+  ScriptLabel,
   MapGroup,
   Project,
   Tileset,
@@ -26,19 +28,21 @@ export {
 } from './blockEditing';
 export {
   countRemovedBlocks,
-  eventsLeftOutside,
+  leftOutside,
   resizeBlocks,
   resizedSize,
   STEPS_PER_BLOCK,
-  type MapEvent,
   type Margins,
 } from './resizing';
 export type { Collision, CollisionKind, Direction, TilesetCollision } from './collision';
 export {
+  addEvent,
   addWarp,
+  changeEvent,
   changeWarp,
   COMPASS,
   connectMaps,
+  deleteEvent,
   deleteWarp,
   disconnectMaps,
   findLinkProblems,
@@ -57,3 +61,16 @@ export {
   type ScriptedWarp,
   type Warp,
 } from './links';
+export {
+  EVENT_KINDS,
+  findEventProblems,
+  NO_EVENTS,
+  type Character,
+  type EventKind,
+  type EventLimits,
+  type EventProblem,
+  type MapEvents,
+  type Sign,
+  type SpriteArtwork,
+  type Trigger,
+} from './events';

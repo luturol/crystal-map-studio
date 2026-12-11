@@ -2,12 +2,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { applyChanges, createBlockDocument, isModified, resize } from './blockEditing';
-import {
-  countRemovedBlocks,
-  eventsLeftOutside,
-  resizeBlocks,
-  resizedSize,
-} from './resizing';
+import { countRemovedBlocks, leftOutside, resizeBlocks, resizedSize } from './resizing';
 
 const SIZE = { width: 2, height: 2 };
 const BLOCKS = Uint8Array.from([1, 2, 3, 4]);
@@ -36,15 +31,14 @@ describe('resizeBlocks', () => {
   });
 });
 
-describe('eventsLeftOutside', () => {
-  const event = (x: number, y: number) =>
-    ({ kind: 'sign', position: { x, y }, line: 1 }) as const;
+describe('leftOutside', () => {
+  const event = (x: number, y: number) => ({ position: { x, y } });
 
   it('finds only what resizing puts outside', () => {
     const events = [event(0, 0), event(3, 3), event(4, 0)];
-    expect(eventsLeftOutside(events, SIZE, margins(0, 0, -1, 0))).toEqual([event(3, 3)]);
-    expect(eventsLeftOutside(events, SIZE, margins(-1, 0, 1, 0))).toEqual([event(0, 0)]);
-    expect(eventsLeftOutside(events, SIZE, margins(1, 1, 0, 0))).toEqual([]);
+    expect(leftOutside(events, SIZE, margins(0, 0, -1, 0))).toEqual([event(3, 3)]);
+    expect(leftOutside(events, SIZE, margins(-1, 0, 1, 0))).toEqual([event(0, 0)]);
+    expect(leftOutside(events, SIZE, margins(1, 1, 0, 0))).toEqual([]);
   });
 });
 

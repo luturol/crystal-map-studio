@@ -1,11 +1,15 @@
 import {
+  addEvent,
   addWarp,
   brushChanges,
+  changeEvent,
   changeWarp,
   connectMaps,
+  deleteEvent,
   deleteWarp,
   disconnectMaps,
   lineCells,
+  EVENT_KINDS,
   pickBrush,
   rectangleCells,
   regionCells,
@@ -15,9 +19,11 @@ import {
   surroundedBlocks,
   type Brush,
   type Cell,
+  type EventKind,
   type GameMap,
   type LinkChanges,
   type MapArtwork,
+  type MapEvents,
   type TilesetCollision,
   type TimeOfDay,
 } from '@crystal-map-studio/core';
@@ -38,8 +44,9 @@ import { ArtworkCanvas } from './ArtworkCanvas';
 import { BlockPalette } from './BlockPalette';
 import { blockCollision, CollisionCanvas, CollisionLegend } from './CollisionCanvas';
 import { ConnectionsPanel } from './ConnectionsPanel';
+import { EventsPanel } from './EventsPanel';
 import { formatBlock } from './format';
-import { allMaps, editLinks, paintBlocks } from './mapEdits';
+import { allMaps, editLinks, eventLimits, paintBlocks } from './mapEdits';
 import {
   MAX_ZOOM,
   MIN_ZOOM,
@@ -48,7 +55,8 @@ import {
   type ToolId,
 } from './mapViewOptions';
 import type { MapEdits } from './useMapEdits';
-import { WarpMarkers } from './WarpMarkers';
+import { MapMarkers, type Marker } from './MapMarkers';
+import { Sprite } from './Sprite';
 import { WarpsPanel } from './WarpsPanel';
 
 /** A drag, or a rectangle started from the keyboard. */
@@ -57,6 +65,9 @@ interface Stroke {
   readonly tool: ToolId;
   readonly start: Cell;
 }
+
+/** The other tools do not change blocks. */
+const PAINTING: readonly ToolId[] = ['paint', 'fill', 'rectangle', 'pick'];
 
 /** Unique for as long as the page is open, as undo needs. */
 let lastStroke = 0;
@@ -405,24 +416,87 @@ export function MapView({
       selectedWarp: index === undefined ? undefined : { mapId, index },
     });
   };
-  /** Adds a warp in the middle of what can be seen. */
-  const addWarpHere = () => {
+  /** The step in the middle of what can be seen. */
+  const middle = (): Cell => {
     const scroller = viewport.current?.getBoundingClientRect();
     const box = picture.current?.getBoundingClientRect();
-    if (!scroller || !box) return;
+    if (!scroller || !box) return { x: 0, y: 0 };
     const step = (center: number, start: number, blocksLong: number) =>
       Math.min(
         blocksLong * STEPS_PER_BLOCK - 1,
         Math.max(0, Math.floor(((center - start) / gridSize) * STEPS_PER_BLOCK)),
       );
-    const position = {
+    return {
       x: step(scroller.left + scroller.width / 2, box.left, map.width),
       y: step(scroller.top + scroller.height / 2, box.top, map.height),
     };
+  };
+  const addWarpHere = () => {
+    const position = middle();
     changeLinks((all) =>
       addWarp(all, map.id, { position, destination: map.id, destinationWarp: 1 }),
     );
     selectWarp(map.warps?.length ?? 0);
+  };
+  const selectedEvent =
+    view.selectedEvent?.mapId === map.id ? view.selectedEvent : undefined;
+  const selectEvent = (event: { kind: EventKind; index: number } | undefined) => {
+    onViewChange({ ...view, selectedEvent: event && { mapId: map.id, ...event } });
+  };
+  const limits = edits.project
+    ? eventLimits(edits.project)
+    : { maxCharacters: 0, sprites: new Map<string, readonly string[]>() };
+  const addEventHere = (kind: EventKind) => {
+    const position = middle();
+    const defaults: { [K in EventKind]: MapEvents[K][number] } = {
+      characters: {
+        position,
+        name: undefined,
+        sprite:
+          limits.sprites.get(map.id)?.[0] ??
+          map.events?.characters[0]?.sprite ??
+          'SPRITE_YOUNGSTER',
+        movement: 'SPRITEMOVEDATA_STANDING_DOWN',
+        radiusX: '0',
+        radiusY: '0',
+        hourStart: '-1',
+        hourEnd: '-1',
+        palette: '0',
+        type: 'OBJECTTYPE_SCRIPT',
+        sightRange: '0',
+        script: '',
+        flag: '-1',
+      },
+      signs: { position, type: 'BGEVENT_READ', script: '' },
+      triggers: { position, scene: '', script: '' },
+    };
+    changeLinks((all) => addEvent(all, map.id, kind, defaults[kind]));
+    selectEvent({ kind, index: map.events?.[kind].length ?? 0 });
+  };
+  const eventMarkers = (): Marker[] =>
+    EVENT_KINDS.flatMap((kind) =>
+      (map.events?.[kind] ?? []).map(({ position }, index): Marker => {
+        const character = kind === 'characters' && map.events?.characters[index];
+        return {
+          id: `${kind}:${index}`,
+          position,
+          className: kind,
+          label: character
+            ? `Character ${index + 1}, ${character.sprite}`
+            : `${kind === 'signs' ? 'Sign' : 'Trigger'} ${index + 1}`,
+          content: character ? (
+            <Sprite loader={loader} character={character} time={time} />
+          ) : kind === 'signs' ? (
+            'S'
+          ) : (
+            'T'
+          ),
+        };
+      }),
+    );
+  const parseEvent = (id: string) => {
+    const [kind, index] = id.split(':');
+    return { kind: kind as EventKind, index: Number(index) };
   };
   const openWarp = (mapId: string, number: number) => {
     const index = number > 0 ? number - 1 : undefined;
@@ -433,7 +507,7 @@ export function MapView({
   /** Starts using a tool. Returns whether it continues until it is finished. */
   const begin = (cell: Cell, withTool: ToolId, byKeyboard = false): boolean => {
     // Their parts of the map respond on their own.
-    if (withTool === 'warps' || withTool === 'connections') return false;
+    if (!PAINTING.includes(withTool)) return false;
     const next: Stroke = { id: ++lastStroke, tool: withTool, start: cell };
     if (withTool === 'fill') {
       apply(regionCells(blocks, map, cell), next);
@@ -465,8 +539,8 @@ export function MapView({
     if (stroke) return;
     const cell = cellAt(event);
     if (!inMap(cell)) return;
-    const linking = tool === 'warps' || tool === 'connections';
-    if (begin(cell, event.button === 2 && !linking ? 'pick' : tool)) {
+    const painting = PAINTING.includes(tool);
+    if (begin(cell, event.button === 2 && painting ? 'pick' : tool)) {
       event.currentTarget.setPointerCapture(event.pointerId);
     }
   };
@@ -731,14 +805,44 @@ export function MapView({
                 />
               )}
               {tool === 'warps' && map.warps && (
-                <WarpMarkers
-                  warps={map.warps}
-                  selected={selectedWarp}
+                <MapMarkers
+                  markers={map.warps.map((warp, index) => ({
+                    id: String(index),
+                    label: `Warp ${index + 1} to ${warp.destination}`,
+                    className: 'warp',
+                    position: warp.position,
+                    content: index + 1,
+                  }))}
+                  selectedId={
+                    selectedWarp === undefined ? undefined : String(selectedWarp)
+                  }
                   stepSize={gridSize / STEPS_PER_BLOCK}
-                  onSelect={selectWarp}
-                  onMove={(index, position, strokeId) => {
+                  onSelect={(id) => {
+                    selectWarp(Number(id));
+                  }}
+                  onMove={(id, position, strokeId) => {
                     changeLinks(
-                      (all) => changeWarp(all, map.id, index, { position }),
+                      (all) => changeWarp(all, map.id, Number(id), { position }),
+                      strokeId,
+                    );
+                  }}
+                  newStroke={() => ++lastStroke}
+                />
+              )}
+              {tool === 'events' && (
+                <MapMarkers
+                  markers={eventMarkers()}
+                  selectedId={
+                    selectedEvent && `${selectedEvent.kind}:${selectedEvent.index}`
+                  }
+                  stepSize={gridSize / STEPS_PER_BLOCK}
+                  onSelect={(id) => {
+                    selectEvent(parseEvent(id));
+                  }}
+                  onMove={(id, position, strokeId) => {
+                    const { kind, index } = parseEvent(id);
+                    changeLinks(
+                      (all) => changeEvent(all, map.id, kind, index, { position }),
                       strokeId,
                     );
                   }}
@@ -777,6 +881,23 @@ export function MapView({
               selectWarp(undefined);
             }}
             onOpen={openWarp}
+          />
+        ) : tool === 'events' ? (
+          <EventsPanel
+            map={map}
+            maps={maps}
+            limits={limits}
+            loader={loader}
+            selected={selectedEvent}
+            onSelect={selectEvent}
+            onAdd={addEventHere}
+            onChange={(kind, index, change) => {
+              changeLinks((all) => changeEvent(all, map.id, kind, index, change));
+            }}
+            onDelete={(kind, index) => {
+              changeLinks((all) => deleteEvent(all, map.id, kind, index));
+              selectEvent(undefined);
+            }}
           />
         ) : tool === 'connections' ? (
           <ConnectionsPanel

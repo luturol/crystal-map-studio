@@ -24,8 +24,8 @@ test('resizes a map, warns what it affects, and undoes it', async ({ page }) => 
   await expect(dialog).toContainText('New size: 3 × 3 blocks');
   await expect(dialog).toContainText('6 blocks will be removed');
   await expect(dialog).toContainText('warp 1 would be outside the new size');
-  await expect(dialog).not.toContainText('a character (');
-  await expect(dialog).toContainText('keep their old positions');
+  await expect(dialog).not.toContainText('character would be');
+  await expect(dialog).toContainText('positions in its scripts keep their old values');
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
   await dialog.getByRole('button', { name: 'Resize map' }).click();
 

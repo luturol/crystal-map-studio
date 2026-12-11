@@ -1,4 +1,4 @@
-import type { GameMap, Project } from '@crystal-map-studio/core';
+import { NO_EVENTS, type GameMap, type Project } from '@crystal-map-studio/core';
 import {
   constantFromName,
   mapNameProblem,
@@ -116,7 +116,8 @@ export function NewMapDialog({
         blocksPath: `maps/${name}.blk`,
         warps: [],
         connections: [],
-        scriptedWarps: [],
+        events: NO_EVENTS,
+        script: undefined,
         ...(fixedTime && { fixedTime }),
       },
     });

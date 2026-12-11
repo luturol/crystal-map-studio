@@ -1,4 +1,4 @@
-import type { Brush, TimeOfDay } from '@crystal-map-studio/core';
+import type { Brush, EventKind, TimeOfDay } from '@crystal-map-studio/core';
 
 export const MIN_ZOOM = 1;
 export const MAX_ZOOM = 8;
@@ -9,6 +9,7 @@ export const TOOLS = [
   { id: 'rectangle', label: 'Rectangle', key: 'r' },
   { id: 'pick', label: 'Pick', key: 'i' },
   { id: 'warps', label: 'Warps', key: 'w' },
+  { id: 'events', label: 'Events', key: 'e' },
   { id: 'connections', label: 'Connections', key: 'n' },
 ] as const;
 
@@ -28,6 +29,9 @@ export interface MapViewOptions {
   readonly collision: boolean;
   /** The edges of connected maps. Always shown while editing connections. */
   readonly surroundings: boolean;
+  readonly selectedEvent?:
+    | { readonly mapId: string; readonly kind: EventKind; readonly index: number }
+    | undefined;
   readonly selectedWarp?: { readonly mapId: string; readonly index: number } | undefined;
   /** For maps that follow the clock. */
   readonly time: TimeOfDay;

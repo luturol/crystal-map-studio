@@ -7,7 +7,7 @@ const COLORS = 4;
 const PALETTES = 8;
 
 /** Row order in `data/maps/environment_colors.asm`. */
-const TIMES: readonly TimeOfDay[] = ['morning', 'day', 'night', 'dark'];
+export const TIMES: readonly TimeOfDay[] = ['morning', 'day', 'night', 'dark'];
 
 /** The Game Boy Color has 5 bits per channel. */
 const to8Bits = (channel: number) => (channel << 3) | (channel >> 2);

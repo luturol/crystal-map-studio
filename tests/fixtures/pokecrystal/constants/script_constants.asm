@@ -1,0 +1,8 @@
+	const_def
+	const BGEVENT_READ
+	const BGEVENT_ITEM
+
+	const_def
+	const OBJECTTYPE_SCRIPT
+	const OBJECTTYPE_ITEMBALL
+	const OBJECTTYPE_TRAINER
