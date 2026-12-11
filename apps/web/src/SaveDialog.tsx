@@ -1,6 +1,7 @@
 import type { Project } from '@crystal-map-studio/core';
 import {
   ProjectFormatError,
+  type Asset,
   type FileChange,
   type ProjectFiles,
 } from '@crystal-map-studio/pokecrystal';
@@ -9,9 +10,10 @@ import { useEffect, useState } from 'react';
 
 import { diffLines } from './diff';
 import type { Edits } from './mapEdits';
-import { createZip, download } from './platform/zip';
+import { download } from './platform/download';
+import { createZip } from './platform/zip';
 import type { ProjectFolder } from './platform/projectFolder';
-import { findBlockers, findConflicts, planSave } from './saving';
+import { findBlockers, findConflicts, findImageBlockers, planSave } from './saving';
 
 type Plan =
   | { readonly state: 'planning' }
@@ -70,6 +72,7 @@ export interface SaveDialogProps {
   readonly files: ProjectFiles;
   readonly folder: ProjectFolder;
   readonly edits: Edits;
+  readonly assets: readonly Asset[];
   /** After everything was written. */
   readonly onSaved: () => void;
   readonly onCancel: () => void;
@@ -81,12 +84,13 @@ export function SaveDialog({
   files,
   folder,
   edits,
+  assets,
   onSaved,
   onCancel,
 }: SaveDialogProps) {
   // What is shown must be what is saved, and nothing changes while this is open.
-  const [input] = useState({ project, files, folder, edits });
-  const [blockers] = useState(() => findBlockers(project, edits));
+  const [input] = useState({ project, files, folder, edits, assets });
+  const [blockers, setBlockers] = useState(() => findBlockers(project, edits));
   const [plan, setPlan] = useState<Plan>({ state: 'planning' });
   const [overwrite, setOverwrite] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -95,6 +99,14 @@ export function SaveDialog({
   useEffect(() => {
     let current = true;
     const prepare = async (): Promise<Plan> => {
+      const imageBlockers = await findImageBlockers(
+        input.files,
+        input.edits,
+        input.assets,
+      );
+      if (current) {
+        setBlockers([...findBlockers(input.project, input.edits), ...imageBlockers]);
+      }
       const changes = await planSave(input.files, input.project, input.edits);
       const conflicts = await findConflicts(input.folder.files, changes);
       return { state: 'ready', changes, conflicts };
@@ -129,7 +141,7 @@ export function SaveDialog({
     if (!canSave) return;
     if (!write) {
       const entries = changes.map(({ path, after }) => ({ path, bytes: after }));
-      download(`${project.name}-changes.zip`, createZip(entries));
+      download(`${project.name}-changes.zip`, createZip(entries), 'application/zip');
       return;
     }
     setSaving(true);

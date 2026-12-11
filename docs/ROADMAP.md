@@ -23,17 +23,17 @@ ROM and see the result in an emulator.
 
 ## Milestone 2: Content creation suite
 
-| Phase       | Scope                                 | Status  |
-| ----------- | ------------------------------------- | ------- |
-| CMS 2.1     | Asset management infrastructure       | Next    |
-| CMS 2.2     | Pixel art and palette editor          | Planned |
-| CMS 2.3     | Sprite animation engine and timeline  | Planned |
-| CMS 2.4     | Character and overworld sprite studio | Planned |
-| CMS 2.5     | Trainer battle sprite studio          | Planned |
-| CMS 2.6     | Pokémon sprite and animation studio   | Planned |
-| CMS 2.7     | Custom visual variants                | Planned |
-| CMS 2.8     | Integrated content creation workflow  | Planned |
-| **CMS 3.0** | Complete content creation suite       | Planned |
+| Phase       | Scope                                 | Status            |
+| ----------- | ------------------------------------- | ----------------- |
+| CMS 2.1     | Asset management infrastructure       | Awaiting approval |
+| CMS 2.2     | Pixel art and palette editor          | Next              |
+| CMS 2.3     | Sprite animation engine and timeline  | Planned           |
+| CMS 2.4     | Character and overworld sprite studio | Planned           |
+| CMS 2.5     | Trainer battle sprite studio          | Planned           |
+| CMS 2.6     | Pokémon sprite and animation studio   | Planned           |
+| CMS 2.7     | Custom visual variants                | Planned           |
+| CMS 2.8     | Integrated content creation workflow  | Planned           |
+| **CMS 3.0** | Complete content creation suite       | Planned           |
 
 Done when you can also create a custom tileset, map, characters, Pokémon graphics and
 animations, place them, validate, export, build and see them in an emulator.

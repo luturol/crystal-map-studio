@@ -9,6 +9,7 @@ import {
 } from '@crystal-map-studio/ui';
 import { useEffect, useState } from 'react';
 
+import { useAssets } from './Assets';
 import { Explorer } from './Explorer';
 import { Inspector } from './Inspector';
 import { detectFolderAccess } from './platform/capabilities';
@@ -80,6 +81,8 @@ export function App({
   } = useProject(chooseFolder);
   const [mapId, setMapId] = useState<string>();
   const [tilesetId, setTilesetId] = useState<string>();
+  const [assetPath, setAssetPath] = useState<string>();
+  const assets = useAssets(files, source);
 
   const edits = useMapEdits(source);
   const { project, documents, newMaps } = edits;
@@ -107,6 +110,7 @@ export function App({
       edits.dispatch({ type: 'reset' });
       setMapId(undefined);
       setTilesetId(undefined);
+      setAssetPath(undefined);
     });
   };
   const closeNow = () => {
@@ -131,6 +135,14 @@ export function App({
     workspace.id === 'tilesets'
       ? project?.tilesets.find(({ id }) => id === tilesetId)
       : undefined;
+  const asset =
+    workspace.id === 'assets' ? assets.find(({ path }) => path === assetPath) : undefined;
+  const selection =
+    workspace.id === 'maps'
+      ? { id: mapId, select: setMapId }
+      : workspace.id === 'assets'
+        ? { id: assetPath, select: setAssetPath }
+        : { id: tilesetId, select: setTilesetId };
   const mapCount = project?.mapGroups.flatMap(({ maps }) => maps).length;
 
   /** Undoes or redoes, showing the map where it happens. */
@@ -138,6 +150,11 @@ export function App({
     const place = type === 'undo' ? edits.undoPlace : edits.redoPlace;
     if (!place || !project) return;
     edits.dispatch({ type });
+    if (place.kind === 'asset') {
+      setWorkspaceId('assets');
+      setAssetPath(place.id);
+      return;
+    }
     if (place.kind === 'tileset') {
       setWorkspaceId('tilesets');
       setTilesetId(place.id);
@@ -315,11 +332,12 @@ export function App({
               <Panel title={PANEL_LABELS.explorer} width={sizes.explorer}>
                 <Explorer
                   project={project}
+                  assets={assets}
                   workspaceId={workspace.id}
-                  selectedId={workspace.id === 'maps' ? mapId : tilesetId}
+                  selectedId={selection.id}
                   modified={edits.unsaved}
                   newMaps={new Set(newMaps.map((newMap) => newMap.map.id))}
-                  onSelect={workspace.id === 'maps' ? setMapId : setTilesetId}
+                  onSelect={selection.select}
                 />
               </Panel>
               {handle('explorer', 'right')}
@@ -338,6 +356,10 @@ export function App({
             }}
             sourceMap={sourceMap}
             tileset={tileset}
+            files={files}
+            assets={assets}
+            asset={asset}
+            onOpenAsset={setAssetPath}
             loading={loading}
             error={error}
             onOpenProject={openProject}
@@ -348,7 +370,7 @@ export function App({
             <>
               {handle('inspector', 'left')}
               <Panel title={PANEL_LABELS.inspector} width={sizes.inspector}>
-                <Inspector project={project} map={map} tileset={tileset} />
+                <Inspector project={project} map={map} tileset={tileset} asset={asset} />
               </Panel>
             </>
           )}
@@ -388,6 +410,7 @@ export function App({
           files={files}
           folder={folder}
           edits={edits.edits}
+          assets={assets}
           onCancel={closeDialog}
           onSaved={() => {
             closeDialog();

@@ -11,7 +11,7 @@ Crystal Map Studio is a static, client-side application in a pnpm monorepo.
 | `packages/core`        | Domain models, editing operations, validation, undo  | **Exists** |
 | `packages/pokecrystal` | Reading and writing pokecrystal source files         | **Exists** |
 | `packages/renderer`    | Drawing maps, tilesets and palettes to pixels        | **Exists** |
-| `packages/assets`      | Asset management and conversion                      | CMS 2.1    |
+| `packages/assets`      | Asset management and conversion                      | **Exists** |
 | `packages/animation`   | Frame-based animation                                | CMS 2.3    |
 
 A package is created when its first real code lands. Beside them, `tests/fixtures` holds
@@ -28,6 +28,7 @@ graph TD
   web --> assets
   web --> animation
   pokecrystal --> core
+  pokecrystal --> assets
   renderer --> core
   assets --> core
   animation --> core
@@ -37,7 +38,7 @@ Enforced by ESLint in `eslint.config.js`:
 
 1. Packages never import from `apps`.
 2. Only `apps/web` and `packages/ui` use React.
-3. `core`, `pokecrystal` and `animation` use no browser globals, so they run in tests,
+3. `core`, `pokecrystal`, `assets` and `animation` use no browser globals, so they run in tests,
    Web Workers and Node.js alike.
 4. `packages/ui` imports no other workspace package. It receives data through props.
 5. Packages are imported through their public entry point, never `src`.
@@ -87,9 +88,9 @@ is blocked, the application uses defaults.
 3. `MapView`, in `apps/web`, puts them on a canvas at one pixel per map pixel. CSS scales
    it, so zooming never draws again.
 
-PNGs are decoded by our own decoder, in `packages/pokecrystal`, rather than by the browser.
+PNGs are decoded by our own decoder, in `packages/assets`, rather than by the browser.
 Browsers only give pixels back through a canvas, which some alter slightly to prevent
-fingerprinting. The decoder accepts only grayscale images, like pokecrystal's own.
+fingerprinting. Those drawn on maps have to be grayscale, like pokecrystal's own.
 
 Anything missing is left transparent and counted, so one bad block does not hide a map. If
 `LoadSpecialMapPalette` was changed beyond what the editor follows, the map is drawn in
@@ -119,6 +120,13 @@ keeps earlier `Edits`, which share whatever did not change. It covers the whole 
 opens the map where the change was made. Changes made in one drag undo together.
 
 Edits are kept in memory until they are saved.
+
+## Images
+
+`loadAssets`, in `packages/pokecrystal`, finds the project's images from the source that
+includes them, and what uses each. `prepareImage`, in `packages/assets`, checks a
+replacement against the rules for its kind, and encodes it as the project's own images are.
+The artwork loader draws with replaced images, and they are saved like any other edit.
 
 ## How edits are saved
 

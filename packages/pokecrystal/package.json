@@ -12,6 +12,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@crystal-map-studio/core": "workspace:*"
+    "@crystal-map-studio/core": "workspace:*",
+    "@crystal-map-studio/assets": "workspace:*"
   }
 }

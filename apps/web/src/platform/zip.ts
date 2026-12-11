@@ -77,15 +77,3 @@ export function createZip(entries: readonly ZipEntry[]): Uint8Array<ArrayBuffer>
   }
   return zip;
 }
-
-export function download(name: string, bytes: Uint8Array<ArrayBuffer>): void {
-  const url = URL.createObjectURL(new Blob([bytes], { type: 'application/zip' }));
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = name;
-  link.click();
-  // Not at once, since the download may not have begun.
-  setTimeout(() => {
-    URL.revokeObjectURL(url);
-  }, 10_000);
-}

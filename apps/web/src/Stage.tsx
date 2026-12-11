@@ -1,9 +1,16 @@
 import type { GameMap, Project, Tileset } from '@crystal-map-studio/core';
-import type { ArtworkLoader } from '@crystal-map-studio/pokecrystal';
+import type {
+  ArtworkLoader,
+  Asset,
+  AssetCategory,
+  ProjectFiles,
+} from '@crystal-map-studio/pokecrystal';
 import { useState } from 'react';
 
 import { TilesetStudio } from './TilesetStudio';
+import { AssetGallery, AssetView } from './Assets';
 import { MapView } from './MapView';
+import { allMaps } from './mapEdits';
 import { DEFAULT_MAP_VIEW } from './mapViewOptions';
 import type { MapEdits } from './useMapEdits';
 import type { Workspace } from './workspaces';
@@ -17,6 +24,10 @@ export interface StageProps {
   /** The same map before any resizing. */
   readonly sourceMap: GameMap | undefined;
   readonly tileset: Tileset | undefined;
+  readonly files: ProjectFiles | undefined;
+  readonly assets: readonly Asset[];
+  readonly asset: Asset | undefined;
+  readonly onOpenAsset: (path: string | undefined) => void;
   readonly loading: boolean;
   readonly error: string | undefined;
   readonly onOpenMap: (id: string) => void;
@@ -90,13 +101,15 @@ function StageContent({
 export function Stage(props: StageProps) {
   // Kept here so that it survives choosing another map.
   const [view, setView] = useState(DEFAULT_MAP_VIEW);
+  const [assetCategory, setAssetCategory] = useState<AssetCategory>('characters');
   const { workspace, project, artwork, edits, map, sourceMap, loading, error } = props;
   const ready = !loading && error === undefined ? artwork : undefined;
   const drawn = ready !== undefined && map !== undefined;
   const studio = ready && project ? props.tileset : undefined;
+  const gallery = ready && project && workspace.id === 'assets' && props.files;
   return (
     <div
-      className={drawn || studio ? 'stage stage-map' : 'stage'}
+      className={drawn || studio || gallery ? 'stage stage-map' : 'stage'}
       id="workspace"
       role="tabpanel"
       aria-labelledby={`tab-${workspace.id}`}
@@ -136,6 +149,31 @@ export function Stage(props: StageProps) {
           onViewChange={setView}
           onOpenMap={props.onOpenMap}
         />
+      ) : gallery ? (
+        props.asset ? (
+          <AssetView
+            key={props.asset.path}
+            asset={props.asset}
+            assets={props.assets}
+            maps={allMaps(project)}
+            files={gallery}
+            edits={edits}
+            onOpenMap={props.onOpenMap}
+            onBack={() => {
+              if (props.asset) setAssetCategory(props.asset.category);
+              props.onOpenAsset(undefined);
+            }}
+          />
+        ) : (
+          <AssetGallery
+            assets={props.assets}
+            files={gallery}
+            edits={edits}
+            category={assetCategory}
+            onCategoryChange={setAssetCategory}
+            onOpen={props.onOpenAsset}
+          />
+        )
       ) : (
         // One Game Boy Color screen: 160×144 px at 3×, on a 32 px block grid.
         <div className="screen">

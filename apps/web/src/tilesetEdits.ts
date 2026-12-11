@@ -1,4 +1,4 @@
-import type { TilesetOverrides } from '@crystal-map-studio/pokecrystal';
+import type { ArtworkOverrides } from '@crystal-map-studio/pokecrystal';
 
 interface FileEdit<T> {
   readonly original: T;
@@ -85,7 +85,7 @@ export function changedTilesetFiles(edits: TilesetEdits): string[] {
   });
 }
 
-export function tilesetOverrides(edits: TilesetEdits): TilesetOverrides {
+export function tilesetOverrides(edits: TilesetEdits): Omit<ArtworkOverrides, 'images'> {
   const current = <T>(files: ReadonlyMap<string, FileEdit<T>>) =>
     new Map(Array.from(files, ([path, file]) => [path, file.current] as const));
   return {

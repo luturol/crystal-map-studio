@@ -1,6 +1,6 @@
 # Agent instructions
 
-Current phase: **CMS 2.0 (first stable map editor)**. Update this line when a
+Current phase: **CMS 2.1 (asset management infrastructure)**. Update this line when a
 phase is approved.
 
 ## Scope

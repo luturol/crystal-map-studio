@@ -257,6 +257,7 @@ describe('loadTilesetSource', () => {
     const map = project.mapGroups[0]?.maps[0];
     if (!map) throw new Error('No map');
     const overrides = {
+      images: new Map<string, Uint8Array>(),
       metatiles: new Map([
         ['data/tilesets/grass_metatiles.bin', new Uint8Array(64).fill(1)],
       ]),

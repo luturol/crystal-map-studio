@@ -169,6 +169,21 @@ connections, events and tileset edits, and reading some of them back from the RO
 Maps and tilesets that grow stay in their own sections, which may run out of room. RGBLINK
 then reports it when building.
 
+## Answered in CMS 2.1
+
+| Fact                                                                                                        | Source           |
+| ----------------------------------------------------------------------------------------------------------- | ---------------- |
+| Sprites, icons, tilesets and roofs are built with `--colors dmg`, from four grays                           | `Makefile`       |
+| Trainer and Pokémon pictures may use white, black and two other colors, compared at 5 bits for each channel | `tools/gbcpal.c` |
+| A Pokémon's front and back share one palette; all the letters of Unown share another                        | `Makefile`       |
+| The build sorts those colors by brightness, so their order in the PNG does not matter                       | `tools/gbcpal.c` |
+
+Checked by encoding every image of both the fork and upstream again with the editor's own
+encoder: the ROMs built from them are identical to the originals.
+
+Replacements have to be the same size. Other sizes would also need changes to source, such
+as a Pokémon's animation.
+
 ## To research
 
 | Question                                                      | Before        |

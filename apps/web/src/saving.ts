@@ -1,3 +1,4 @@
+import { findPaletteProblem } from '@crystal-map-studio/assets';
 import {
   findEventProblems,
   findLinkProblems,
@@ -6,6 +7,7 @@ import {
 } from '@crystal-map-studio/core';
 import {
   planExport,
+  type Asset,
   type FileChange,
   type ProjectFiles,
 } from '@crystal-map-studio/pokecrystal';
@@ -34,6 +36,7 @@ export function planSave(
         .filter(([path, document]) => newPaths.has(path) || isModified(document))
         .map(([path, document]) => [path, document.blocks] as const),
       ...only(metatiles, changed),
+      ...Array.from(edits.images, ([path, { current }]) => [path, current] as const),
     ]),
     collisions: only(collisions, changed),
     paletteMaps: only(paletteMaps, changed),
@@ -63,6 +66,31 @@ export function findBlockers(project: Project, edits: Edits): string[] {
     });
   });
   return [...errors(edited).filter((message) => !old.has(message)), ...broken];
+}
+
+/** What would stop the build because replaced images no longer suit others. */
+export async function findImageBlockers(
+  files: ProjectFiles,
+  edits: Edits,
+  assets: readonly Asset[],
+): Promise<string[]> {
+  const groups = new Set(
+    assets.flatMap(({ path, paletteGroup }) =>
+      paletteGroup !== undefined && edits.images.has(path) ? [paletteGroup] : [],
+    ),
+  );
+  const problems = await Promise.all(
+    Array.from(groups, async (group) => {
+      const images = new Map<string, Uint8Array>();
+      for (const { path, paletteGroup } of assets) {
+        if (paletteGroup !== group) continue;
+        const bytes = edits.images.get(path)?.current ?? (await files.read(path));
+        if (bytes) images.set(path, bytes);
+      }
+      return findPaletteProblem(images);
+    }),
+  );
+  return problems.filter((problem) => problem !== undefined);
 }
 
 const same = (a: Uint8Array | undefined, b: Uint8Array | undefined) =>

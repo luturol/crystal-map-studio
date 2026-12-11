@@ -7,7 +7,7 @@ import type {
 import {
   ProjectFormatError,
   type ArtworkLoader,
-  type TilesetOverrides,
+  type ArtworkOverrides,
 } from '@crystal-map-studio/pokecrystal';
 import { useEffect, useState } from 'react';
 
@@ -26,7 +26,7 @@ export function useDrawing(
   group: number,
   time: TimeOfDay,
   newBlocks: Uint8Array | undefined,
-  overrides: TilesetOverrides,
+  overrides: ArtworkOverrides,
 ) {
   const [state, setState] = useState<{ artwork?: MapArtwork; error?: string }>({});
   useEffect(() => {
@@ -49,7 +49,7 @@ export function useDrawing(
 export function useCollision(
   loader: ArtworkLoader,
   tilesetId: string,
-  overrides: TilesetOverrides,
+  overrides: ArtworkOverrides,
 ) {
   const [state, setState] = useState<{ collision?: TilesetCollision; error?: string }>(
     {},

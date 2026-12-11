@@ -1,4 +1,7 @@
+import type { Asset } from '@crystal-map-studio/pokecrystal';
 import type { GameMap, Project, Tileset } from '@crystal-map-studio/core';
+
+import { ASSET_LABELS } from './Assets';
 
 function mapProperties(map: GameMap, project: Project): [string, string][] {
   const sharing = project.mapGroups
@@ -33,19 +36,37 @@ const tilesetProperties = (tileset: Tileset): [string, string][] => [
   ['Collision file', tileset.collisionPath],
 ];
 
+const assetProperties = (asset: Asset): [string, string][] => [
+  ['Name', asset.name],
+  ['File', asset.path],
+  ['Kind', ASSET_LABELS[asset.category]],
+  [
+    'Colors',
+    asset.colors === 'gray'
+      ? 'Four grays, colored by the game'
+      : 'White, black and two others',
+  ],
+  ...(asset.users.length > 0
+    ? ([['Used by', asset.users.join(', ')]] satisfies [string, string][])
+    : []),
+];
+
 export interface InspectorProps {
   readonly project: Project | undefined;
   readonly map: GameMap | undefined;
   readonly tileset: Tileset | undefined;
+  readonly asset: Asset | undefined;
 }
 
-export function Inspector({ project, map, tileset }: InspectorProps) {
+export function Inspector({ project, map, tileset, asset }: InspectorProps) {
   const properties =
     project && map
       ? mapProperties(map, project)
       : tileset
         ? tilesetProperties(tileset)
-        : undefined;
+        : asset
+          ? assetProperties(asset)
+          : undefined;
   if (!properties) return <p>Nothing selected.</p>;
   return (
     <dl className="properties">

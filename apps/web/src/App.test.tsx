@@ -50,9 +50,9 @@ describe('App', () => {
   it('says when an unavailable workspace is planned', async () => {
     render(<App chooseFolder={() => Promise.resolve(projectFolder())} />);
     await openProject();
-    await userEvent.click(screen.getByRole('tab', { name: 'Assets' }));
-    expect(screen.getByRole('tabpanel', { name: 'Assets' }).textContent).toContain(
-      'Planned for CMS 2.1',
+    await userEvent.click(screen.getByRole('tab', { name: 'Characters' }));
+    expect(screen.getByRole('tabpanel', { name: 'Characters' }).textContent).toContain(
+      'Planned for CMS 2.4',
     );
   });
 

@@ -3,13 +3,20 @@ import { readFile, readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import {
+  describeImage,
+  findPaletteProblem,
+  prepareImage,
+} from '@crystal-map-studio/assets';
+import {
   findEventProblems,
   findLinkProblems,
   shiftLinks,
 } from '@crystal-map-studio/core';
 import {
+  ASSET_CATEGORIES,
   AsmDocument,
   createArtworkLoader,
+  loadAssets,
   loadProject,
   mapSizeProblem,
   planExport,
@@ -90,6 +97,40 @@ describe.skipIf(!root)('a real pokecrystal checkout', () => {
     const { sprites: all } = await loader.loadEventOptions();
     const special = all.slice(all.indexOf('SPRITE_DAY_CARE_MON_1'));
     expect([...undrawn].filter((sprite) => !special.includes(sprite))).toEqual([]);
+  });
+
+  it('finds every image, and can prepare each to be saved again', async () => {
+    const files = diskFiles(directory);
+    const assets = await loadAssets(files, await loadProject('real', files));
+    const count = (category: string) =>
+      assets.filter((asset) => asset.category === category).length;
+    expect(ASSET_CATEGORIES.map((category) => [category, count(category) > 0])).toEqual(
+      ASSET_CATEGORIES.map((category) => [category, true]),
+    );
+    expect(count('pokemon')).toBeGreaterThan(500);
+    const problems: string[] = [];
+    const groups = new Map<string, Map<string, Uint8Array>>();
+    for (const { path, colors, paletteGroup } of assets) {
+      const bytes = await files.read(path);
+      if (!bytes) {
+        problems.push(`${path} is missing`);
+        continue;
+      }
+      const { width, height } = await describeImage(bytes);
+      // What is there already has to follow the rules for what replaces it.
+      const prepared = await prepareImage(bytes, { width, height, colors }).catch(
+        (error: unknown) => problems.push(`${path}: ${String(error)}`),
+      );
+      if (prepared instanceof Uint8Array && paletteGroup !== undefined) {
+        const group = groups.get(paletteGroup) ?? new Map<string, Uint8Array>();
+        groups.set(paletteGroup, group.set(path, prepared));
+      }
+    }
+    for (const group of groups.values()) {
+      const problem = await findPaletteProblem(group);
+      if (problem) problems.push(problem);
+    }
+    expect(problems).toEqual([]);
   });
 
   it('understands the collision of every block', async () => {

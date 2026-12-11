@@ -32,6 +32,13 @@ export interface Edits {
   /** By map id. Only maps whose links were edited. */
   readonly links: ReadonlyMap<string, Links>;
   readonly tilesets: TilesetEdits;
+  /** PNGs, by path. */
+  readonly images: ReadonlyMap<string, ImageEdit>;
+}
+
+export interface ImageEdit {
+  readonly original: Uint8Array;
+  readonly current: Uint8Array;
 }
 
 export const NO_EDITS: Edits = {
@@ -39,6 +46,7 @@ export const NO_EDITS: Edits = {
   newMaps: [],
   links: new Map(),
   tilesets: NO_TILESET_EDITS,
+  images: new Map(),
 };
 
 export const allMaps = (project: Project): GameMap[] =>
@@ -144,6 +152,19 @@ export function resizeMaps(
   );
 }
 
+/** Replaces an image, or restores it if it is the original again. */
+export function replaceImage(
+  edits: Edits,
+  path: string,
+  original: Uint8Array,
+  current: Uint8Array,
+): Edits {
+  const images = new Map(edits.images);
+  if (current === original) images.delete(path);
+  else images.set(path, { original, current });
+  return { ...edits, images };
+}
+
 export function createMap(edits: Edits, newMap: NewMap): Edits {
   const { width, height, blocksPath } = newMap.map;
   return {
@@ -194,6 +215,7 @@ export function findUnsaved(project: Project, edits: Edits): Unsaved {
     ids.add(map.id);
   }
   for (const path of changedTilesetFiles(edits.tilesets)) files.add(path);
+  for (const path of edits.images.keys()) files.add(path);
   const before = new Map(allMaps(project).map((map) => [map.id, map]));
   for (const [id, { warps, connections, events }] of edits.links) {
     const map = before.get(id);
@@ -212,7 +234,7 @@ export function findUnsaved(project: Project, edits: Edits): Unsaved {
 }
 
 export interface Place {
-  readonly kind: 'map' | 'tileset';
+  readonly kind: 'map' | 'tileset' | 'asset';
   readonly id: string;
 }
 

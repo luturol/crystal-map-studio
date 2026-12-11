@@ -16,6 +16,7 @@ import {
   paintBlocks,
   reduceHistory,
   removeMap,
+  replaceImage,
   resizeMaps,
   withEdits,
   type Edits,
@@ -195,6 +196,14 @@ describe('findUnsaved', () => {
     const { files, maps } = findUnsaved(PROJECT, edits);
     expect([...files].toSorted()).toEqual(['maps/A.asm', 'maps/B.asm', 'maps/B2.asm']);
     expect([...maps].toSorted()).toEqual(['A', 'B', 'B2']);
+  });
+
+  it('includes images, until they are restored', () => {
+    const original = Uint8Array.of(1);
+    const replaced = replaceImage(NEW_HISTORY.edits, 'a.png', original, Uint8Array.of(2));
+    expect([...findUnsaved(PROJECT, replaced).files]).toEqual(['a.png']);
+    const restored = replaceImage(replaced, 'a.png', original, original);
+    expect(findUnsaved(PROJECT, restored).files.size).toBe(0);
   });
 
   it('finds nothing once all is as it was', () => {

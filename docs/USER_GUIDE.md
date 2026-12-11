@@ -56,6 +56,16 @@ In the **Tilesets** tab, choose a block on the left and a tile on the right, the
 the block to place it. Below it, set the collision of each quarter. A tile's palette is the
 same in every block. Changes show at once on all maps that use the tileset.
 
+## Replace images
+
+The **Assets** tab shows the project's images. Choose one to see where it is used, export it
+as a PNG, or replace it with one of your own.
+
+A replacement must be the same size. Images of characters, icons and tilesets may use only
+white, black and two grays (`#aaaaaa` and `#555555`), because the game colors them. Pictures
+of trainers and Pokémon may use white, black and any two other colors. A Pokémon's front and
+back must use the same two, so if you change its colors, replace both before saving.
+
 ## Save and build
 
 1. Choose **File → Save changes…** (⌘S or Ctrl+S) and look over the changes.

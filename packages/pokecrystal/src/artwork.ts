@@ -27,7 +27,7 @@ import {
 } from './collision';
 import { ProjectFormatError, type ProjectFiles } from './files';
 import { environmentColors, followSpecialPalettes, readColors, TIMES } from './palettes';
-import { decodeGrayscalePng, splitTiles } from './png';
+import { decodeGrayscalePng, splitTiles, type ColorNumbers } from './png';
 import { initialFacing, readSpriteEntries, readTable, standingFrame } from './sprites';
 
 const PATHS = {
@@ -81,11 +81,12 @@ export interface EventOptions {
 const FIRST_POKEMON_SPRITE = 0x80;
 const FIRST_SPECIAL_SPRITE = 0xe0;
 
-/** Contents to use in place of a project's tileset files, by path. */
-export interface TilesetOverrides {
+/** Contents to use in place of a project's files, by path. */
+export interface ArtworkOverrides {
   readonly metatiles: ReadonlyMap<string, Uint8Array>;
   readonly collisions: ReadonlyMap<string, readonly string[]>;
   readonly paletteMaps: ReadonlyMap<string, readonly number[]>;
+  readonly images: ReadonlyMap<string, Uint8Array>;
 }
 
 /** A tileset's files, as the project has them. */
@@ -114,6 +115,7 @@ export interface ArtworkLoader {
   loadSprite(
     character: Pick<Character, 'sprite' | 'movement' | 'palette'>,
     time: TimeOfDay,
+    overrides?: ArtworkOverrides,
   ): Promise<SpriteArtwork | undefined>;
   loadEventOptions(): Promise<EventOptions>;
   /**
@@ -126,14 +128,14 @@ export interface ArtworkLoader {
     group: number,
     time: TimeOfDay,
     blocks?: Uint8Array,
-    overrides?: TilesetOverrides,
+    overrides?: ArtworkOverrides,
   ): Promise<MapArtwork>;
   /** @throws ProjectFormatError if the file is missing. */
   loadBlocks(path: string): Promise<Uint8Array>;
   /** @throws ProjectFormatError if it cannot be read. The message is for the user. */
   loadCollision(
     tilesetId: string,
-    overrides?: TilesetOverrides,
+    overrides?: ArtworkOverrides,
   ): Promise<TilesetCollision>;
 }
 
@@ -209,20 +211,26 @@ export function createArtworkLoader(
         throw new ProjectFormatError(`${path} is not UTF-8 text.`);
       }
     });
-  const tiles = (path: string) =>
-    once(`tiles:${path}`, async () => {
-      const bytes = await read(path);
-      try {
-        return splitTiles(await decodeGrayscalePng(bytes));
-      } catch (error) {
-        const reason = error instanceof Error ? error.message : String(error);
-        throw new ProjectFormatError(`${path} cannot be read: ${reason}.`);
-      }
-    });
+  const decoded = new WeakMap<Uint8Array, Promise<ColorNumbers>>();
+  const image = async (
+    path: string,
+    overrides: ArtworkOverrides | undefined,
+  ): Promise<ColorNumbers> => {
+    const bytes =
+      overrides?.images.get(path) ?? (await once(`bytes:${path}`, () => read(path)));
+    const known = decoded.get(bytes);
+    const decoding = known ?? decodeGrayscalePng(bytes);
+    if (!known) decoded.set(bytes, decoding);
+    try {
+      return await decoding;
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : String(error);
+      throw new ProjectFormatError(`${path} cannot be read: ${reason}.`);
+    }
+  };
+  const tiles = async (path: string, overrides: ArtworkOverrides | undefined) =>
+    splitTiles(await image(path, overrides));
   const colors = async (path: string) => readColors(await asm(path));
-
-  const image = (path: string) =>
-    once(`image:${path}`, async () => decodeGrayscalePng(await read(path)));
 
   const constants = async (path: string, prefix: string) =>
     readConstants(await asm(path), prefix);
@@ -261,6 +269,7 @@ export function createArtworkLoader(
   async function loadSprite(
     { sprite, movement, palette }: Pick<Character, 'sprite' | 'movement' | 'palette'>,
     time: TimeOfDay,
+    overrides: ArtworkOverrides | undefined,
   ): Promise<SpriteArtwork | undefined> {
     const found = await findSprite(sprite);
     if (!found?.path) return undefined;
@@ -271,7 +280,7 @@ export function createArtworkLoader(
       found.isStill || movementNumber === undefined
         ? 'down'
         : initialFacing(await asm(PATHS.movements), movementNumber);
-    const pixels = standingFrame(await image(found.path), facing);
+    const pixels = standingFrame(await image(found.path, overrides), facing);
 
     const document = await asm(PATHS.spriteDataConstants);
     // PAL_NPC_* are 8 more than the palette, so that 0 can mean the sprite's own.
@@ -288,7 +297,11 @@ export function createArtworkLoader(
     return readConstants(await asm(PATHS.tilesetConstants), 'PAL_BG_');
   }
 
-  async function roofTiles(tilesetId: string, group: number): Promise<Uint8Array[]> {
+  async function roofTiles(
+    tilesetId: string,
+    group: number,
+    overrides: ArtworkOverrides | undefined,
+  ): Promise<Uint8Array[]> {
     const usesRoofs = statementsAfter(await asm(PATHS.mapCode), 'LoadTilesetGFX').some(
       ({ name, args }) => name === 'cp' && args[0]?.text === tilesetId,
     );
@@ -304,7 +317,7 @@ export function createArtworkLoader(
       (statement) => includedPath(statement) ?? [],
     )[index];
     if (path === undefined) return [];
-    return (await tiles(path.replace(/\.2bpp$/, '.png'))).slice(0, ROOF_TILES);
+    return (await tiles(path.replace(/\.2bpp$/, '.png'), overrides)).slice(0, ROOF_TILES);
   }
 
   function findTileset(id: string) {
@@ -330,13 +343,13 @@ export function createArtworkLoader(
 
   const loadMetatiles = (path: string) => once(`bytes:${path}`, () => read(path));
 
-  async function loadTiles(map: GameMap, group: number, overrides?: TilesetOverrides) {
+  async function loadTiles(map: GameMap, group: number, overrides?: ArtworkOverrides) {
     const tileset = findTileset(map.tilesetId);
     const { metatilesPath } = tileset;
     const paletteMapPath = await findPaletteMap(tileset);
     const [images, roofs, paletteMap, metatiles] = await Promise.all([
-      tiles(tileset.imagePath),
-      roofTiles(map.tilesetId, group),
+      tiles(tileset.imagePath, overrides),
+      roofTiles(map.tilesetId, group, overrides),
       overrides?.paletteMaps.get(paletteMapPath) ?? loadPaletteMap(paletteMapPath),
       overrides?.metatiles.get(metatilesPath) ?? loadMetatiles(metatilesPath),
     ]);
@@ -418,7 +431,8 @@ export function createArtworkLoader(
     );
 
   return {
-    loadSprite: (character, time) => loadSprite(character, time).catch(() => undefined),
+    loadSprite: (character, time, overrides) =>
+      loadSprite(character, time, overrides).catch(() => undefined),
     loadEventOptions: () =>
       once('eventOptions', async () => {
         const [sprites, movements, palettes, characterTypes, signTypes, flags] =

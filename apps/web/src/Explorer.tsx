@@ -1,9 +1,13 @@
 import type { Project } from '@crystal-map-studio/core';
+import { ASSET_CATEGORIES, type Asset } from '@crystal-map-studio/pokecrystal';
 import { Tree, type TreeNode } from '@crystal-map-studio/ui';
 import { useState } from 'react';
 
+import { ASSET_LABELS } from './Assets';
 import type { Unsaved } from './mapEdits';
 import type { WorkspaceId } from './workspaces';
+
+const TREE_LABELS = { maps: 'Maps', tilesets: 'Tilesets', assets: 'Images' } as const;
 
 /** `LAKE_OF_RAGE` becomes `Lake Of Rage`. */
 const readable = (constant: string) =>
@@ -14,7 +18,8 @@ const readable = (constant: string) =>
 
 function buildNodes(
   project: Project,
-  kind: 'maps' | 'tilesets',
+  assets: readonly Asset[],
+  kind: 'maps' | 'tilesets' | 'assets',
   query: string,
   modified: Unsaved,
   newMaps: ReadonlySet<string>,
@@ -31,6 +36,24 @@ function buildNodes(
           (path) => path !== undefined && modified.files.has(path),
         ) && { note: 'edited' }),
       }));
+  }
+  if (kind === 'assets') {
+    return ASSET_CATEGORIES.flatMap((category) => {
+      const children = assets
+        .filter(
+          (asset) =>
+            asset.category === category &&
+            matches(asset.name, asset.path, ...asset.users),
+        )
+        .map(({ path, name }) => ({
+          id: path,
+          label: name,
+          ...(modified.files.has(path) && { note: 'edited' }),
+        }));
+      return children.length > 0
+        ? [{ id: `category:${category}`, label: ASSET_LABELS[category], children }]
+        : [];
+    });
   }
   return project.mapGroups.flatMap((group) => {
     const children = group.maps
@@ -51,6 +74,7 @@ function buildNodes(
 
 export interface ExplorerProps {
   readonly project: Project | undefined;
+  readonly assets: readonly Asset[];
   readonly workspaceId: WorkspaceId;
   readonly selectedId: string | undefined;
   readonly modified: Unsaved;
@@ -61,6 +85,7 @@ export interface ExplorerProps {
 
 export function Explorer({
   project,
+  assets,
   workspaceId,
   selectedId,
   modified,
@@ -70,17 +95,17 @@ export function Explorer({
   const [filter, setFilter] = useState('');
 
   if (!project) return <p>No project open.</p>;
-  if (workspaceId !== 'maps' && workspaceId !== 'tilesets') {
+  if (workspaceId !== 'maps' && workspaceId !== 'tilesets' && workspaceId !== 'assets') {
     return <p>Nothing to list for this workspace yet.</p>;
   }
   const query = filter.trim().toLowerCase();
-  const nodes = buildNodes(project, workspaceId, query, modified, newMaps);
+  const nodes = buildNodes(project, assets, workspaceId, query, modified, newMaps);
   return (
     <>
       <input
         className="cms-input"
         type="search"
-        aria-label={`Filter ${workspaceId}`}
+        aria-label={`Filter ${workspaceId === 'assets' ? 'images' : workspaceId}`}
         placeholder="Filter"
         value={filter}
         onChange={(event) => {
@@ -88,11 +113,11 @@ export function Explorer({
         }}
       />
       {nodes.length === 0 ? (
-        <p>No {workspaceId} match.</p>
+        <p>No {workspaceId === 'assets' ? 'images' : workspaceId} match.</p>
       ) : (
         <Tree
           key={workspaceId}
-          label={workspaceId === 'maps' ? 'Maps' : 'Tilesets'}
+          label={TREE_LABELS[workspaceId]}
           nodes={nodes}
           selectedId={selectedId}
           expandAll={query !== ''}

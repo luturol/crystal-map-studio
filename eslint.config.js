@@ -23,7 +23,13 @@ const restrictImports = (...patterns) => ({
 });
 
 export default defineConfig(
-  globalIgnores(['**/dist', 'coverage', 'playwright-report', 'test-results']),
+  globalIgnores([
+    '**/dist',
+    'coverage',
+    'playwright-report',
+    'test-results',
+    'packages/platform.d.ts',
+  ]),
   js.configs.recommended,
   {
     files: ['**/*.{ts,tsx}'],
@@ -59,7 +65,7 @@ export default defineConfig(
     }),
   },
   {
-    files: ['packages/{core,pokecrystal,animation}/src/**/*.ts'],
+    files: ['packages/{core,pokecrystal,assets,animation}/src/**/*.ts'],
     rules: {
       'no-restricted-globals': [
         'error',

@@ -4,6 +4,10 @@ Follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## Unreleased
 
+### Added
+
+- CMS 2.1: browse the project's images, see what uses them, and replace or export them.
+
 ## 2.0.0
 
 The first stable map editor. See the [user guide](docs/USER_GUIDE.md).

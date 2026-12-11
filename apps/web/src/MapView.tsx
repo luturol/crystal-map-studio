@@ -386,7 +386,12 @@ export function MapView({
             ? `Character ${index + 1}, ${character.sprite}`
             : `${kind === 'signs' ? 'Sign' : 'Trigger'} ${index + 1}`,
           content: character ? (
-            <Sprite loader={loader} character={character} time={time} />
+            <Sprite
+              loader={loader}
+              character={character}
+              time={time}
+              overrides={edits.overrides}
+            />
           ) : kind === 'signs' ? (
             'S'
           ) : (

@@ -1,4 +1,5 @@
 import type { Project } from '@crystal-map-studio/core';
+import type { ArtworkOverrides } from '@crystal-map-studio/pokecrystal';
 import { useMemo, useReducer } from 'react';
 
 import {
@@ -21,11 +22,19 @@ export function useMapEdits(source: Project | undefined) {
     () => (source ? findUnsaved(source, edits) : NOTHING_UNSAVED),
     [source, edits],
   );
-  const overrides = useMemo(() => tilesetOverrides(edits.tilesets), [edits.tilesets]);
+  const overrides = useMemo(
+    (): ArtworkOverrides => ({
+      ...tilesetOverrides(edits.tilesets),
+      images: new Map(
+        Array.from(edits.images, ([path, { current }]) => [path, current] as const),
+      ),
+    }),
+    [edits.tilesets, edits.images],
+  );
   return {
     ...edits,
     edits,
-    /** Tileset files with the edits, for drawing. */
+    /** Files with the edits, for drawing. */
     overrides,
     /** As the files have it. */
     source,
