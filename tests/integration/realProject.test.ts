@@ -5,7 +5,9 @@ import { join } from 'node:path';
 import {
   AsmDocument,
   createArtworkLoader,
+  loadMapReferences,
   loadProject,
+  mapSizeProblem,
 } from '@crystal-map-studio/pokecrystal';
 import { countIncompleteBlocks, renderMap } from '@crystal-map-studio/renderer';
 import { describe, expect, it } from 'vitest';
@@ -30,14 +32,31 @@ describe.skipIf(!root)('a real pokecrystal checkout', () => {
     expect(maps).toHaveLength(constants.match(/^\tmap_const /gm)?.length ?? -1);
   });
 
+  it('agrees with the size and events of every map', async () => {
+    const files = diskFiles(directory);
+    const project = await loadProject('real', files);
+    expect(project.blockBufferSize).toBe(1300);
+    const problems: string[] = [];
+    for (const map of project.mapGroups.flatMap((group) => group.maps)) {
+      const problem = mapSizeProblem(map, project);
+      if (problem) problems.push(`${map.id}: ${problem}`);
+      const { events } = await loadMapReferences(files, map);
+      if (!events) problems.push(`${map.id}: events`);
+    }
+    expect(problems).toEqual([]);
+  });
+
   it('draws every map completely, at every time', { timeout: 120_000 }, async () => {
     const files = diskFiles(directory);
     const project = await loadProject('real', files);
     const loader = createArtworkLoader(files, project);
     const problems: string[] = [];
-    for (const map of project.mapGroups.flatMap((group) => group.maps)) {
+    const maps = project.mapGroups.flatMap((group, index) =>
+      group.maps.map((map) => ({ map, group: index + 1 })),
+    );
+    for (const { map, group } of maps) {
       for (const time of ['morning', 'day', 'night', 'dark'] as const) {
-        const artwork = await loader.loadMap(map, time);
+        const artwork = await loader.loadMap(map, group, time);
         const incompleteBlocks = countIncompleteBlocks(artwork);
         expect(renderMap(artwork).width).toBe(map.width * 32);
         if (incompleteBlocks > 0) problems.push(`${map.id}: ${incompleteBlocks} blocks`);

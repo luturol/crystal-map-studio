@@ -32,6 +32,9 @@ const PATHS = {
 type SourceName = keyof typeof PATHS;
 type Sources = Readonly<Record<SourceName, AsmDocument>>;
 
+/** In `ram/wram.asm`, as upstream has it. */
+const DEFAULT_BLOCK_BUFFER = 1300;
+
 const METATILE_BYTES = 16;
 
 class Diagnostics {
@@ -300,6 +303,17 @@ async function loadTilesets(
   return tilesets.filter((tileset) => tileset !== undefined);
 }
 
+/** Reads the size of `wOverworldMapBlocks`, which some projects change. */
+async function loadBlockBufferSize(files: ProjectFiles): Promise<number> {
+  const bytes = await files.read('ram/wram.asm');
+  if (!bytes) return DEFAULT_BLOCK_BUFFER;
+  // Not AsmDocument, since this file need not be restored.
+  const match = /^wOverworldMapBlocks::?\s+ds\s+(\S+)/m.exec(
+    new TextDecoder().decode(bytes),
+  );
+  return parseNumber(match?.[1] ?? '') ?? DEFAULT_BLOCK_BUFFER;
+}
+
 /**
  * Reads a project's maps and tilesets. Problems within them are reported as
  * diagnostics, so that one bad map does not prevent opening the rest.
@@ -331,5 +345,11 @@ export async function loadProject(name: string, files: ProjectFiles): Promise<Pr
       (a.line ?? 0) - (b.line ?? 0) ||
       a.message.localeCompare(b.message),
   );
-  return { name, mapGroups, tilesets, diagnostics: list };
+  return {
+    name,
+    blockBufferSize: await loadBlockBufferSize(files),
+    mapGroups,
+    tilesets,
+    diagnostics: list,
+  };
 }

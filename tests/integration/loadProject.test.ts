@@ -2,7 +2,12 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { loadProject, ProjectFormatError } from '@crystal-map-studio/pokecrystal';
+import {
+  loadMapReferences,
+  loadProject,
+  mapNameProblem,
+  ProjectFormatError,
+} from '@crystal-map-studio/pokecrystal';
 import { describe, expect, it } from 'vitest';
 
 import { diskFiles, FIXTURE } from './projectFiles';
@@ -45,6 +50,43 @@ describe('loadProject', () => {
       'maps/TestHouse.blk',
       'maps/TestHouse.blk',
     ]);
+  });
+
+  it.each([
+    ['1300 without ram/wram.asm', null, 1300],
+    ['the size in ram/wram.asm', 'wOverworldMapBlocks:: ds 2000\n', 2000],
+    ['1300 if the size is not a number', 'wOverworldMapBlocks:: ds SIZE\n', 1300],
+  ])('limits maps to %s', async (_, text, expected) => {
+    expect((await load({ 'ram/wram.asm': text })).blockBufferSize).toBe(expected);
+  });
+
+  it('finds what depends on the size of a map', async () => {
+    const find = async (id: string, replaced?: Parameters<typeof diskFiles>[1]) => {
+      const { mapGroups } = await load();
+      const map = mapGroups.flatMap(({ maps }) => maps).find((m) => m.id === id);
+      if (!map) throw new Error(`No ${id}`);
+      return loadMapReferences(diskFiles(FIXTURE, replaced), map);
+    };
+    expect(await find('TEST_FIELD')).toEqual({
+      eventsPath: 'maps/TestField.asm',
+      events: [
+        { kind: 'warp', position: { x: 6, y: 1 }, line: 5 },
+        { kind: 'character', position: { x: 1, y: 5 }, line: 8 },
+      ],
+      connections: ['TestBeach'],
+    });
+    // The other end of a connection, for a map without events.
+    expect(await find('TEST_BEACH')).toMatchObject({
+      events: undefined,
+      connections: ['TestField'],
+    });
+    const unclear = { 'maps/TestField.asm': '\twarp_event WIDTH, 1, TEST_HOUSE_A, 1\n' };
+    expect((await find('TEST_FIELD', unclear)).events).toBeUndefined();
+  });
+
+  it('knows which map names are taken', async () => {
+    expect(mapNameProblem('TestField', await load())).toContain('already has TestField');
+    expect(mapNameProblem('TestLake', await load())).toBeUndefined();
   });
 
   it('reads tilesets', async () => {

@@ -13,6 +13,8 @@ export interface StageProps {
   readonly artwork: ArtworkLoader | undefined;
   readonly edits: MapEdits;
   readonly map: GameMap | undefined;
+  /** The same map before any resizing. */
+  readonly sourceMap: GameMap | undefined;
   readonly tileset: Tileset | undefined;
   readonly loading: boolean;
   readonly error: string | undefined;
@@ -98,7 +100,7 @@ function StageContent({
 export function Stage(props: StageProps) {
   // Kept here so that it survives choosing another map.
   const [view, setView] = useState(DEFAULT_MAP_VIEW);
-  const { workspace, project, artwork, edits, map, loading, error } = props;
+  const { workspace, project, artwork, edits, map, sourceMap, loading, error } = props;
   const drawn = !loading && error === undefined && artwork && map;
   return (
     <div
@@ -112,6 +114,12 @@ export function Stage(props: StageProps) {
         <MapView
           key={map.id}
           map={map}
+          group={
+            (project?.mapGroups.findIndex(({ maps }) =>
+              maps.some(({ id }) => id === map.id),
+            ) ?? -1) + 1
+          }
+          source={sourceMap ?? map}
           sharedWith={
             project?.mapGroups
               .flatMap(({ maps }) => maps)

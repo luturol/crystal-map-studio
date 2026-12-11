@@ -19,9 +19,12 @@ async function load(
 ) {
   const files = diskFiles(FIXTURE, replaced);
   const project = await loadProject('fixture', files);
+  const group = project.mapGroups.findIndex(({ maps }) =>
+    maps.some((candidate) => candidate.id === id),
+  );
   const map = project.mapGroups.flatMap(({ maps }) => maps).find((m) => m.id === id);
   if (!map) throw new Error(`No ${id}`);
-  return createArtworkLoader(files, project).loadMap(map, time);
+  return createArtworkLoader(files, project).loadMap(map, group + 1, time);
 }
 const pixel = (artwork: Awaited<ReturnType<typeof load>>, x: number, y: number) => {
   const { data, width } = renderMap(artwork);

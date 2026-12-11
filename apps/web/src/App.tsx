@@ -1,3 +1,4 @@
+import { parseNumber } from '@crystal-map-studio/pokecrystal';
 import {
   ConfirmDialog,
   MenuBar,
@@ -6,7 +7,7 @@ import {
   Tabs,
   type Menu,
 } from '@crystal-map-studio/ui';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 
 import { Explorer } from './Explorer';
 import { Inspector } from './Inspector';
@@ -20,9 +21,11 @@ import {
 } from './platform/preferences';
 import { chooseProjectFolder, type ProjectFolder } from './platform/projectFolder';
 import { shortcutLabel, useShortcuts } from './shortcuts';
+import { NewMapDialog } from './NewMapDialog';
+import { ResizeMapDialog } from './ResizeMapDialog';
 import { Stage } from './Stage';
 import { usePreferences } from './usePreferences';
-import { useMapEdits } from './useMapEdits';
+import { useMapEdits, withEdits } from './useMapEdits';
 import { useProject } from './useProject';
 import { Validation } from './Validation';
 import { WORKSPACES, type WorkspaceId } from './workspaces';
@@ -61,14 +64,31 @@ export function App({
     initialPreferences,
     onPreferencesChange,
   );
-  const { project, artwork, loading, error, open, close, dismissError } =
-    useProject(chooseFolder);
+  const {
+    project: source,
+    artwork,
+    files,
+    loading,
+    error,
+    open,
+    close,
+    dismissError,
+  } = useProject(chooseFolder);
   const [mapId, setMapId] = useState<string>();
   const [tilesetId, setTilesetId] = useState<string>();
 
   const edits = useMapEdits();
-  const unsaved = edits.modified.size;
+  const { documents, newMaps } = edits;
+  const project = useMemo(
+    () => source && withEdits(source, { documents, newMaps }),
+    [source, documents, newMaps],
+  );
+  const unsaved = edits.unsaved.size;
   const [leaving, setLeaving] = useState<'open' | 'close'>();
+  const [dialog, setDialog] = useState<'create' | 'resize' | 'remove'>();
+  const closeDialog = () => {
+    setDialog(undefined);
+  };
 
   useEffect(() => {
     if (unsaved === 0) return;
@@ -114,14 +134,19 @@ export function App({
   const mapCount = project?.mapGroups.flatMap(({ maps }) => maps).length;
 
   useShortcuts((id) => {
-    if (leaving) return;
+    if (leaving || dialog) return;
     if (id === 'openProject') openProject();
     else if (id === 'undo' || id === 'redo') {
       if (map) edits.dispatch({ type: id, path: map.blocksPath });
     } else togglePanel(id);
   });
 
-  const document = map && edits.documents.get(map.blocksPath);
+  const document = map && documents.get(map.blocksPath);
+  const isNew = newMaps.some((newMap) => newMap.map.id === map?.id);
+  const sourceMap = [
+    ...(source?.mapGroups.flatMap(({ maps }) => maps) ?? []),
+    ...newMaps.map((newMap) => newMap.map),
+  ].find(({ id }) => id === map?.id);
 
   const panelItem = (id: PanelId) => ({
     kind: 'checkbox' as const,
@@ -162,6 +187,35 @@ export function App({
           if (map) edits.dispatch({ type: id, path: map.blocksPath });
         },
       })),
+    },
+    {
+      label: 'Map',
+      items: [
+        {
+          kind: 'action',
+          label: 'New map…',
+          disabled: !project,
+          onSelect: () => {
+            setDialog('create');
+          },
+        },
+        {
+          kind: 'action',
+          label: 'Resize map…',
+          disabled: !map,
+          onSelect: () => {
+            setDialog('resize');
+          },
+        },
+        {
+          kind: 'action',
+          label: 'Remove new map…',
+          disabled: !isNew,
+          onSelect: () => {
+            setDialog('remove');
+          },
+        },
+      ],
     },
     {
       label: 'View',
@@ -238,7 +292,8 @@ export function App({
                   project={project}
                   workspaceId={workspace.id}
                   selectedId={workspace.id === 'maps' ? mapId : tilesetId}
-                  modified={edits.modified}
+                  modified={edits.unsaved}
+                  newMaps={new Set(newMaps.map((newMap) => newMap.map.id))}
                   onSelect={workspace.id === 'maps' ? setMapId : setTilesetId}
                 />
               </Panel>
@@ -252,6 +307,7 @@ export function App({
             artwork={artwork}
             edits={edits}
             map={map}
+            sourceMap={sourceMap}
             tileset={tileset}
             loading={loading}
             error={error}
@@ -302,6 +358,54 @@ export function App({
         </span>
       </footer>
 
+      {dialog === 'create' && project && (
+        <NewMapDialog
+          project={project}
+          basedOn={map}
+          onCancel={closeDialog}
+          onCreate={(newMap) => {
+            edits.dispatch({ type: 'create', newMap });
+            setWorkspaceId('maps');
+            setMapId(newMap.map.id);
+            closeDialog();
+          }}
+        />
+      )}
+      {dialog === 'resize' && project && map && files && (
+        <ResizeMapDialog
+          project={project}
+          map={map}
+          files={files}
+          document={document}
+          isNew={isNew}
+          onCancel={closeDialog}
+          onResize={(margins, original) => {
+            edits.dispatch({
+              type: 'resize',
+              path: map.blocksPath,
+              original,
+              size: { width: map.width, height: map.height },
+              margins,
+              fill: parseNumber(map.borderBlock) ?? 0,
+            });
+            closeDialog();
+          }}
+        />
+      )}
+      {dialog === 'remove' && map && (
+        <ConfirmDialog
+          title={`Remove ${map.name}?`}
+          message="This new map and what you painted on it will be lost. This cannot be undone."
+          confirmLabel="Remove map"
+          cancelLabel="Keep map"
+          onCancel={closeDialog}
+          onConfirm={() => {
+            edits.dispatch({ type: 'remove', path: map.blocksPath });
+            setMapId(undefined);
+            closeDialog();
+          }}
+        />
+      )}
       {leaving && (
         <ConfirmDialog
           title="Discard your edits?"

@@ -1,3 +1,5 @@
+import { resizeBlocks, resizedSize, type Margins } from './resizing';
+
 /** A position on a map, in blocks. */
 export interface Cell {
   readonly x: number;
@@ -18,30 +20,61 @@ export interface Brush extends Size {
 /** New block numbers, by index into a block file. */
 export type BlockChanges = ReadonlyMap<number, number>;
 
-interface Edit {
+interface BlockEdit {
   /** Edits with the same stroke become one step to undo. */
   readonly stroke: number;
   readonly before: BlockChanges;
   readonly after: BlockChanges;
 }
 
+interface Shape {
+  readonly blocks: Uint8Array;
+  readonly size: Size;
+  readonly offset: Cell;
+}
+
+interface ResizeEdit {
+  readonly before: Shape;
+  readonly after: Shape;
+}
+
+type Edit = BlockEdit | ResizeEdit;
+
 /** One block file being edited. Never changed in place. */
 export interface BlockDocument {
   /** As in the project's file. */
   readonly original: Uint8Array;
   readonly blocks: Uint8Array;
+  readonly originalSize: Size;
+  /** Identical to `originalSize` unless it was resized. */
+  readonly size: Size;
+  /** How far resizing has moved the original blocks. */
+  readonly offset: Cell;
   readonly undoable: readonly Edit[];
   readonly redoable: readonly Edit[];
 }
 
-export const createBlockDocument = (original: Uint8Array): BlockDocument => ({
+export const createBlockDocument = (original: Uint8Array, size: Size): BlockDocument => ({
   original,
   blocks: original,
+  originalSize: size,
+  size,
+  offset: { x: 0, y: 0 },
   undoable: [],
   redoable: [],
 });
 
-export const isModified = ({ original, blocks }: BlockDocument): boolean =>
+export const isModified = ({
+  original,
+  blocks,
+  originalSize,
+  size,
+  offset,
+}: BlockDocument): boolean =>
+  size.width !== originalSize.width ||
+  size.height !== originalSize.height ||
+  offset.x !== 0 ||
+  offset.y !== 0 ||
   blocks.some((block, index) => block !== original[index]);
 
 function withBlocks(blocks: Uint8Array, changes: BlockChanges): Uint8Array {
@@ -62,7 +95,7 @@ export function applyChanges(
   if (real.length === 0) return document;
 
   const last = undoable.at(-1);
-  const merged = last?.stroke === stroke ? last : undefined;
+  const merged = last && 'stroke' in last && last.stroke === stroke ? last : undefined;
   const before = new Map(merged?.before);
   const after = new Map(merged?.after);
   for (const [index, block] of real) {
@@ -77,12 +110,36 @@ export function applyChanges(
   };
 }
 
+export function resize(
+  document: BlockDocument,
+  margins: Margins,
+  fill: number,
+): BlockDocument {
+  const { blocks, size, offset, undoable } = document;
+  const before: Shape = { blocks, size, offset };
+  const after: Shape = {
+    blocks: resizeBlocks(blocks, size, margins, fill),
+    size: resizedSize(size, margins),
+    offset: { x: offset.x + margins.left, y: offset.y + margins.top },
+  };
+  return {
+    ...document,
+    ...after,
+    undoable: [...undoable, { before, after }],
+    redoable: [],
+  };
+}
+
+function change(document: BlockDocument, to: BlockChanges | Shape): Partial<Shape> {
+  return 'blocks' in to ? to : { blocks: withBlocks(document.blocks, to) };
+}
+
 export function undo(document: BlockDocument): BlockDocument {
   const edit = document.undoable.at(-1);
   if (!edit) return document;
   return {
     ...document,
-    blocks: withBlocks(document.blocks, edit.before),
+    ...change(document, edit.before),
     undoable: document.undoable.slice(0, -1),
     redoable: [...document.redoable, edit],
   };
@@ -93,7 +150,7 @@ export function redo(document: BlockDocument): BlockDocument {
   if (!edit) return document;
   return {
     ...document,
-    blocks: withBlocks(document.blocks, edit.after),
+    ...change(document, edit.after),
     undoable: [...document.undoable, edit],
     redoable: document.redoable.slice(0, -1),
   };

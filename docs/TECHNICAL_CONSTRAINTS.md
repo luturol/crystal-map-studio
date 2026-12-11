@@ -83,13 +83,28 @@ The editor does not show what changes while playing: tile animations, and blocks
 by map scripts. Colors are scaled from 5 to 8 bits per channel without imitating any
 particular screen.
 
+## Answered in CMS 1.4
+
+| Fact                                                                                                                | Source                                    |
+| ------------------------------------------------------------------------------------------------------------------- | ----------------------------------------- |
+| (width + 6) × (height + 6) must fit `wOverworldMapBlocks`, whose size is read from the project                      | `LoadBlockData`, `ram/wram.asm`           |
+| Event positions are in steps, two per block, in one byte. `object_event` adds 4, so sides are limited to 126 blocks | `object_event`, `macros/scripts/maps.asm` |
+| The largest map in the fork needs 1023 of the 1300 bytes                                                            | `constants/map_constants.asm`             |
+| Map scripts and events are in `maps/<Name>.asm` by convention                                                       | `data/maps/scripts.asm`                   |
+
+A new map must be added to the end of its group in two lists, which must match in order:
+`map_const` (`constants/map_constants.asm`) and `map` (`data/maps/maps.asm`). It also needs
+`map_attributes`, a block file with its label, and a script file with `<Name>_MapScripts`
+and `<Name>_MapEvents`. Blocks and scripts are in fixed ROM sections, so the sections chosen
+must have room. The editor does not check this; it is to be decided in CMS 1.9.
+
 ## To research
 
 | Question                                                                      | Before       |
 | ----------------------------------------------------------------------------- | ------------ |
 | Which other popular forks should be supported?                                | CMS 2.0      |
 | What happens at the upper limit of objects per map upstream?                  | CMS 1.7      |
-| How much ROM bank space do new maps and tilesets need, and where can they go? | CMS 1.4, 1.8 |
+| How much ROM bank space do new maps and tilesets need, and where can they go? | CMS 1.8, 1.9 |
 | What must change to register a new tileset?                                   | CMS 1.8      |
 | What OAM and VRAM limits apply to sprites on screen?                          | CMS 2.4      |
 | What must change to register a sprite or trainer class?                       | CMS 2.4, 2.5 |

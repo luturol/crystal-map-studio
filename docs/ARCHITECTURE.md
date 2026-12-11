@@ -103,7 +103,11 @@ redone. Documents belong to block files rather than maps, because maps can share
 Changes made in one drag have the same stroke number, so they undo together.
 
 `useMapEdits`, in `apps/web`, keeps the documents in memory until the project is closed.
-Nothing is written before CMS 1.9. A map whose block file is too short is not editable.
+Nothing is written before CMS 1.9. `withEdits` gives the project as it would be, with new
+maps and sizes; the project as it was read is never changed. Resizing also records how far
+the original blocks moved, which events will need when they are saved.
+
+A map whose block file is too short is not editable.
 
 ## Non-destructive editing policy
 

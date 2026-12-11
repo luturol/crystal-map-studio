@@ -39,8 +39,17 @@ const FIRST_ROOF_TILE = 0x0a;
 const ROOF_TILES = 9;
 
 export interface ArtworkLoader {
-  /** @throws ProjectFormatError if the map cannot be drawn. The message is for the user. */
-  loadMap(map: GameMap, time: TimeOfDay): Promise<MapArtwork>;
+  /**
+   * @param group The map's group, counted from 1.
+   * @param blocks Used in place of the map's file, which a new map does not have.
+   * @throws ProjectFormatError if the map cannot be drawn. The message is for the user.
+   */
+  loadMap(
+    map: GameMap,
+    group: number,
+    time: TimeOfDay,
+    blocks?: Uint8Array,
+  ): Promise<MapArtwork>;
 }
 
 /** For each tile number, its palette, plus 8 if it is in the second VRAM bank. */
@@ -234,16 +243,12 @@ export function createArtworkLoader(
   }
 
   return {
-    async loadMap(map, time) {
-      const groupIndex = project.mapGroups.findIndex(({ maps }) =>
-        maps.some(({ id }) => id === map.id),
-      );
-      const group = groupIndex + 1; // The game counts map groups from 1.
+    async loadMap(map, group, time, newBlocks) {
       const notices: string[] = [];
       const [art, palettes, blocks] = await Promise.all([
         loadTiles(map, group),
         loadPalettes(map, group, time, notices),
-        read(map.blocksPath),
+        newBlocks ?? read(map.blocksPath),
       ]);
       return {
         width: map.width,

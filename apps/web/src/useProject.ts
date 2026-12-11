@@ -4,6 +4,7 @@ import {
   loadProject,
   ProjectFormatError,
   type ArtworkLoader,
+  type ProjectFiles,
 } from '@crystal-map-studio/pokecrystal';
 import { useRef, useState } from 'react';
 
@@ -12,6 +13,7 @@ import type { ProjectFolder } from './platform/projectFolder';
 interface OpenProject {
   readonly project: Project;
   readonly artwork: ArtworkLoader;
+  readonly files: ProjectFiles;
 }
 
 interface ProjectState {
@@ -41,7 +43,7 @@ export function useProject(choose: () => Promise<ProjectFolder | undefined>) {
       setState(({ opened }) => ({ ...(opened && { opened }), loading: true }));
       const project = await loadProject(folder.name, folder.files);
       const artwork = createArtworkLoader(folder.files, project);
-      setState({ opened: { project, artwork }, loading: false });
+      setState({ opened: { project, artwork, files: folder.files }, loading: false });
       return true;
     } catch (error) {
       setState((current) => ({

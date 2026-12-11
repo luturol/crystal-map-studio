@@ -9,9 +9,9 @@ Each phase is approved, implemented and accepted before the next begins.
 | **CMS 1.0** | Project setup and architecture   | Complete          |
 | CMS 1.1     | Pokecrystal repository import    | Complete          |
 | CMS 1.2     | Map rendering engine             | Complete          |
-| CMS 1.3     | Visual map editing               | Awaiting approval |
-| CMS 1.4     | Map creation and resizing        | Next              |
-| CMS 1.5     | Collision visualization          | Planned           |
+| CMS 1.3     | Visual map editing               | Complete          |
+| CMS 1.4     | Map creation and resizing        | Awaiting approval |
+| CMS 1.5     | Collision visualization          | Next              |
 | CMS 1.6     | Warps and map connections        | Planned           |
 | CMS 1.7     | NPC and event placement          | Planned           |
 | CMS 1.8     | Tileset and metatile studio      | Planned           |

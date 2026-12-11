@@ -15,7 +15,8 @@ import {
   undo,
 } from './blockEditing';
 
-const start = () => createBlockDocument(Uint8Array.from([1, 2, 3, 4]));
+const start = () =>
+  createBlockDocument(Uint8Array.from([1, 2, 3, 4]), { width: 2, height: 2 });
 const change = (...pairs: [number, number][]) => new Map(pairs);
 const text = (cells: { x: number; y: number }[]) =>
   cells.map(({ x, y }) => `${x},${y}`).toSorted();

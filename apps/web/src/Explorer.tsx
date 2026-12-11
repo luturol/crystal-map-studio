@@ -16,6 +16,7 @@ function buildNodes(
   kind: 'maps' | 'tilesets',
   query: string,
   modified: ReadonlySet<string>,
+  newMaps: ReadonlySet<string>,
 ): TreeNode[] {
   const matches = (...names: string[]) =>
     names.some((name) => name.toLowerCase().includes(query));
@@ -30,7 +31,9 @@ function buildNodes(
       .map(({ id, name, blocksPath }) => ({
         id,
         label: name,
-        ...(modified.has(blocksPath) && { note: 'edited' }),
+        ...(newMaps.has(id)
+          ? { note: 'new' }
+          : modified.has(blocksPath) && { note: 'edited' }),
       }));
     // Prefixed because a group and a map may share a name.
     return children.length > 0
@@ -45,6 +48,8 @@ export interface ExplorerProps {
   readonly selectedId: string | undefined;
   /** Block files with unsaved edits. */
   readonly modified: ReadonlySet<string>;
+  /** Maps that are not in the project's files yet. */
+  readonly newMaps: ReadonlySet<string>;
   readonly onSelect: (id: string) => void;
 }
 
@@ -53,6 +58,7 @@ export function Explorer({
   workspaceId,
   selectedId,
   modified,
+  newMaps,
   onSelect,
 }: ExplorerProps) {
   const [filter, setFilter] = useState('');
@@ -62,7 +68,7 @@ export function Explorer({
     return <p>Nothing to list for this workspace yet.</p>;
   }
   const query = filter.trim().toLowerCase();
-  const nodes = buildNodes(project, workspaceId, query, modified);
+  const nodes = buildNodes(project, workspaceId, query, modified, newMaps);
   return (
     <>
       <input

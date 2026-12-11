@@ -45,6 +45,8 @@ export interface Tileset {
 
 export interface Project {
   readonly name: string;
+  /** Bytes the game has for a map's blocks and its surroundings. */
+  readonly blockBufferSize: number;
   readonly mapGroups: readonly MapGroup[];
   readonly tilesets: readonly Tileset[];
   readonly diagnostics: readonly Diagnostic[];

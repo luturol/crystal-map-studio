@@ -56,11 +56,17 @@ function describeError(error: unknown): string {
 }
 
 /** Keeps the last drawing while the next one loads. */
-function useDrawing(loader: ArtworkLoader, map: GameMap, time: TimeOfDay) {
+function useDrawing(
+  loader: ArtworkLoader,
+  map: GameMap,
+  group: number,
+  time: TimeOfDay,
+  newBlocks: Uint8Array | undefined,
+) {
   const [state, setState] = useState<{ artwork?: MapArtwork; error?: string }>({});
   useEffect(() => {
     let current = true;
-    loader.loadMap(map, time).then(
+    loader.loadMap(map, group, time, newBlocks).then(
       (artwork) => {
         if (current) setState({ artwork });
       },
@@ -71,7 +77,7 @@ function useDrawing(loader: ArtworkLoader, map: GameMap, time: TimeOfDay) {
     return () => {
       current = false;
     };
-  }, [loader, map, time]);
+  }, [loader, map, group, time, newBlocks]);
   return state;
 }
 
@@ -117,6 +123,10 @@ function TimeControl({ map, view, onViewChange }: TimeControlProps) {
 
 export interface MapViewProps {
   readonly map: GameMap;
+  /** Its group, counted from 1. */
+  readonly group: number;
+  /** The map before any resizing. Unlike `map`, it stays the same object. */
+  readonly source: GameMap;
   /** How many other maps use the same block file. */
   readonly sharedWith: number;
   readonly artwork: ArtworkLoader;
@@ -129,6 +139,8 @@ const DEFAULT_BRUSH: Brush = { width: 1, height: 1, blocks: [1] };
 
 export function MapView({
   map,
+  group,
+  source,
   sharedWith,
   artwork: loader,
   edits,
@@ -142,13 +154,30 @@ export function MapView({
         ? 'night'
         : 'dark'
       : (map.fixedTime ?? view.time);
-  const { artwork: loaded, error } = useDrawing(loader, map, time);
+  const { artwork: loaded, error } = useDrawing(
+    loader,
+    source,
+    group,
+    time,
+    edits.newMaps.find((newMap) => newMap.map.id === map.id)?.blocks,
+  );
   const edited = edits.documents.get(map.blocksPath)?.blocks;
   const artwork = useMemo(
-    () => loaded && (edited ? { ...loaded, blocks: edited } : loaded),
-    [loaded, edited],
+    () =>
+      loaded && {
+        ...loaded,
+        width: map.width,
+        height: map.height,
+        ...(edited && { blocks: edited }),
+      },
+    [loaded, edited, map.width, map.height],
   );
-  const [cursor, setCursor] = useState<Cell>();
+  const [lastCursor, setCursor] = useState<Cell>();
+  // Resizing can leave it outside.
+  const cursor =
+    lastCursor && lastCursor.x < map.width && lastCursor.y < map.height
+      ? lastCursor
+      : undefined;
   const [stroke, setStroke] = useState<Stroke>();
   const lastCell = useRef<Cell>(undefined);
   const viewport = useRef<HTMLDivElement>(null);
@@ -256,6 +285,7 @@ export function MapView({
       type: 'apply',
       path: map.blocksPath,
       original: blocks,
+      size: { width: map.width, height: map.height },
       changes: brushChanges(brush, map, cells, start),
       stroke: id,
     });

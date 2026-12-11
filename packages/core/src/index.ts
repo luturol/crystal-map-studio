@@ -16,6 +16,7 @@ export {
   pickBrush,
   rectangleCells,
   redo,
+  resize,
   regionCells,
   stampCells,
   undo,
@@ -25,3 +26,12 @@ export {
   type Cell,
   type Size,
 } from './blockEditing';
+export {
+  countRemovedBlocks,
+  eventsLeftOutside,
+  resizeBlocks,
+  resizedSize,
+  STEPS_PER_BLOCK,
+  type MapEvent,
+  type Margins,
+} from './resizing';
