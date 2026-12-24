@@ -912,7 +912,7 @@ export async function planExport(
   for (const path of newFiles.keys()) {
     if (await files.read(path)) {
       throw new ProjectFormatError(
-        `The project already has ${path}. Remove the new tileset, and create it with another name.`,
+        `The project already has ${path}. Remove the new ${path.startsWith('library/') ? 'picture' : 'tileset'}, and create it with another name.`,
       );
     }
   }

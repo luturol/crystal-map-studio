@@ -31,6 +31,7 @@ const step = (page: Page) =>
 const save = async (page: Page) => {
   await page.keyboard.press('ControlOrMeta+s');
   const dialog = page.getByRole('dialog', { name: 'Save changes' });
+  await expect(dialog).toContainText('will change');
   const files = await dialog.locator('summary').allTextContents();
   await dialog.getByRole('button', { name: 'Save to project' }).click();
   await expect(dialog).toBeHidden();
@@ -130,4 +131,19 @@ test('deletes a look, and does not take its folder again', async ({ page }) => {
   await save(page);
   expect(await textOf(page, 'variants/pokemon.json')).toContain('"id": "look_2"');
   await expect(looks(page)).toHaveText([/Look\s*In use/]);
+});
+
+test('does not take the folder of a look that was deleted and saved', async ({
+  page,
+}) => {
+  await open(page);
+  await keep(page, 'Look');
+  await save(page);
+  await panel(page).getByRole('button', { name: 'Delete Look' }).click();
+  await save(page);
+  // Its files are still there, though nothing lists them.
+  await keep(page, 'Look');
+  const files = await save(page);
+  expect(files).toContain('variants/pokemon/cat/look_2/front.png (new)');
+  expect(await textOf(page, 'variants/pokemon.json')).toContain('"id": "look_2"');
 });

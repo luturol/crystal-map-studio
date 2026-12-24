@@ -1,6 +1,10 @@
 // Available in browsers, workers and Node.js. Declared here instead of adding the DOM
 // library, which would let browser-only code type-check in this package.
 interface ByteStream {
+  getReader(): {
+    read(): Promise<{ done: boolean; value?: Uint8Array | undefined }>;
+    cancel(): Promise<void>;
+  };
   pipeThrough(transform: DecompressionStream | CompressionStream): ByteStream;
 }
 declare class DecompressionStream {

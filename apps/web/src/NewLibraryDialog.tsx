@@ -22,7 +22,10 @@ export interface NewLibraryDialogProps {
   readonly files: ProjectFiles;
   readonly edits: Edits;
   readonly folders: readonly string[];
-  readonly onCreate: (details: Omit<LibraryItem, 'id'>, image: Uint8Array) => void;
+  readonly onCreate: (
+    details: Omit<LibraryItem, 'id'>,
+    image: Uint8Array,
+  ) => Promise<void>;
   readonly onCancel: () => void;
 }
 
@@ -63,7 +66,7 @@ export function NewLibraryDialog({
         if (!bytes) throw new Error('Choose an image of the project.');
         image = await importImage(kind, bytes);
       }
-      onCreate({ name, folder, kind }, image);
+      await onCreate({ name, folder, kind }, image);
     } catch (reason) {
       setFailure(reason instanceof Error ? reason.message : String(reason));
     }

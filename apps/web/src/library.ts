@@ -5,10 +5,10 @@ import {
   type LibraryItem,
   type LibraryKind,
 } from '@crystal-map-studio/core';
-import { libraryPaths } from '@crystal-map-studio/pokecrystal';
+import { libraryPaths, type ProjectFiles } from '@crystal-map-studio/pokecrystal';
 
 import type { Edits, NewLibraryItem } from './mapEdits';
-import { unusedId } from './looks';
+import { freeId } from './looks';
 
 const GRAYS = [
   [255, 255, 255],
@@ -70,16 +70,26 @@ export async function importImage(
 }
 
 /** Prepares a new item, with its files. */
-export function makeLibraryItem(
+export async function makeLibraryItem(
   edits: Edits,
+  files: ProjectFiles,
   taken: readonly string[],
   details: Omit<LibraryItem, 'id'>,
   image: Uint8Array,
-): NewLibraryItem {
-  const id = unusedId(details.name, [
-    ...taken,
-    ...edits.newLibraryItems.map(({ item }) => item.id),
-  ]);
+): Promise<NewLibraryItem> {
+  const id = await freeId(
+    details.name,
+    [...taken, ...edits.newLibraryItems.map(({ item }) => item.id)],
+    files,
+    (one) => {
+      // Whatever its kind, since what was there may have had another.
+      const { image: picture, animations } = libraryPaths({
+        id: one,
+        kind: 'pokemon-front',
+      });
+      return [picture, ...Object.values(animations ?? {})];
+    },
+  );
   const item = {
     ...details,
     id,
@@ -87,10 +97,10 @@ export function makeLibraryItem(
     folder: details.folder.trim(),
   };
   const { image: imagePath, animations } = libraryPaths(item);
-  const files = new Map<string, Uint8Array>([[imagePath, image]]);
+  const contents = new Map<string, Uint8Array>([[imagePath, image]]);
   if (animations) {
-    files.set(animations.entrance, STILL_ANIMATION);
-    files.set(animations.idle, STILL_ANIMATION);
+    contents.set(animations.entrance, STILL_ANIMATION);
+    contents.set(animations.idle, STILL_ANIMATION);
   }
-  return { item, files };
+  return { item, files: contents };
 }

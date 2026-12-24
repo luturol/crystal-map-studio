@@ -24,6 +24,7 @@ export { readAnimation, writeAnimation } from './animations';
 export {
   isSameVariant,
   lookFiles,
+  lookPaths,
   readLook,
   VARIANTS_PATH,
   writeVariants,

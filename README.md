@@ -39,6 +39,7 @@ pnpm dev
 - [Technical constraints and risks](docs/TECHNICAL_CONSTRAINTS.md)
 - [UI/UX guidelines](docs/UI_UX_GUIDELINES.md)
 - [Contributing](CONTRIBUTING.md)
+- [Reporting a vulnerability](SECURITY.md)
 
 ## License
 

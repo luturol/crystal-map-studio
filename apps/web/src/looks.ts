@@ -1,6 +1,11 @@
 import { readImages } from '@crystal-map-studio/assets';
 import type { AnimationCommand, Color, PokemonVariant } from '@crystal-map-studio/core';
-import { readLook, type Look, type ProjectFiles } from '@crystal-map-studio/pokecrystal';
+import {
+  lookPaths,
+  readLook,
+  type Look,
+  type ProjectFiles,
+} from '@crystal-map-studio/pokecrystal';
 import { useEffect, useState } from 'react';
 
 import { replaceAnimation, replaceImage, replacePalette, type Edits } from './mapEdits';
@@ -166,8 +171,8 @@ export function unusedName(base: string, variants: readonly PokemonVariant[]): s
   return name;
 }
 
-/** A folder name for a look that none has yet. Those that were removed keep theirs. */
-export function unusedId(name: string, taken: readonly string[]): string {
+/** A folder name that is not among those taken. */
+function unusedId(name: string, taken: readonly string[]): string {
   const base =
     name
       .normalize('NFD')
@@ -179,3 +184,36 @@ export function unusedId(name: string, taken: readonly string[]): string {
   for (let count = 2; taken.includes(id); count++) id = `${base}_${count}`;
   return id;
 }
+
+/**
+ * A folder name that nothing has yet, not even something that was removed: its files stay,
+ * though no list has them any more.
+ */
+export async function freeId(
+  name: string,
+  taken: readonly string[],
+  files: ProjectFiles,
+  pathsOf: (id: string) => readonly string[],
+): Promise<string> {
+  const used = [...taken];
+  for (;;) {
+    const id = unusedId(name, used);
+    const found = await Promise.all(pathsOf(id).map((path) => files.read(path)));
+    if (found.every((bytes) => bytes === undefined)) return id;
+    used.push(id);
+  }
+}
+
+/** The same, for a look of a Pokémon. */
+export const freeLookId = (
+  name: string,
+  folder: string,
+  known: readonly PokemonVariant[],
+  files: ProjectFiles,
+): Promise<string> =>
+  freeId(
+    name,
+    known.filter((one) => one.folder === folder).map(({ id }) => id),
+    files,
+    (id) => lookPaths({ folder, id, name }),
+  );

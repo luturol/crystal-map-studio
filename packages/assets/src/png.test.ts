@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { decodePng, encodePng, encodePngNow } from './png';
 
@@ -88,6 +88,31 @@ describe('decodePng', () => {
     ['damaged data', png(4, 1, [[0, 0]]).subarray(0, 46), 'damaged'],
   ])('refuses %s', async (_, bytes, message) => {
     await expect(decodePng(bytes)).rejects.toThrow(message);
+  });
+});
+
+describe('image data larger than the image', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('is not read to its end', async () => {
+    let chunks = 0;
+    const cancel = vi.fn(() => Promise.resolve());
+    const read = () =>
+      Promise.resolve(
+        ++chunks > 500 ? { done: true } : { done: false, value: new Uint8Array(0x10000) },
+      );
+    vi.stubGlobal(
+      'Response',
+      class {
+        body = { pipeThrough: () => ({ getReader: () => ({ read, cancel }) }) };
+      },
+    );
+    const image = await decodePng(png(1, 1, [[0, 0]], { depth: 8 }));
+    expect([image.width, image.height]).toEqual([1, 1]);
+    expect(chunks).toBe(1);
+    expect(cancel).toHaveBeenCalled();
   });
 });
 

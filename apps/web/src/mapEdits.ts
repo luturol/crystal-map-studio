@@ -340,10 +340,11 @@ export const usedPictures = ({ newPictures, trainerPictures }: Edits): NewPictur
   return newPictures.filter(({ picture }) => used.has(picture));
 };
 
-export const addLibraryItem = (edits: Edits, added: NewLibraryItem): Edits => ({
-  ...edits,
-  newLibraryItems: [...edits.newLibraryItems, added],
-});
+/** Adds an item, unless it was just added, as when a button is clicked twice. */
+export const addLibraryItem = (edits: Edits, added: NewLibraryItem): Edits =>
+  edits.newLibraryItems.some(({ item }) => item.id === added.item.id)
+    ? edits
+    : { ...edits, newLibraryItems: [...edits.newLibraryItems, added] };
 
 export function renameLibraryItem(
   edits: Edits,
@@ -386,10 +387,11 @@ export function removeLibraryItem(edits: Edits, id: string): Edits {
   };
 }
 
-export const addVariant = (edits: Edits, variant: NewVariant): Edits => ({
-  ...edits,
-  newVariants: [...edits.newVariants, variant],
-});
+/** Adds a look, unless it was just added, as when a button is clicked twice. */
+export const addVariant = (edits: Edits, variant: NewVariant): Edits =>
+  edits.newVariants.some((one) => isSameVariant(one, variant))
+    ? edits
+    : { ...edits, newVariants: [...edits.newVariants, variant] };
 
 export function removeVariant(edits: Edits, variant: PokemonVariant): Edits {
   const newVariants = edits.newVariants.filter((one) => !isSameVariant(one, variant));

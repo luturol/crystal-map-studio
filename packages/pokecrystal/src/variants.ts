@@ -32,6 +32,10 @@ const FILES = {
 const pathOf = ({ folder, id }: PokemonVariant, file: keyof typeof FILES) =>
   `variants/pokemon/${folder}/${id}/${FILES[file]}`;
 
+/** Every file that a look can have. */
+export const lookPaths = (variant: PokemonVariant): string[] =>
+  (Object.keys(FILES) as (keyof typeof FILES)[]).map((file) => pathOf(variant, file));
+
 export const isSameVariant = (a: PokemonVariant, b: PokemonVariant): boolean =>
   a.folder === b.folder && a.id === b.id;
 

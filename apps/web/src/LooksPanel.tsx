@@ -6,10 +6,10 @@ import { useEffect, useMemo, useState } from 'react';
 import { Frame } from './Animation';
 import { knownImage, rememberImage } from './imageEdits';
 import {
+  freeLookId,
   lookNameProblem,
   MAX_LOOK_NAME,
   prepareLook,
-  unusedId,
   unusedName,
   useDescription,
   useVariants,
@@ -84,6 +84,24 @@ export function LooksPanel({
   const current = useDescription(look);
   const [name, setName] = useState('');
   const [asked, setAsked] = useState<ShownVariant>();
+  const { removedVariants } = edits;
+  // Found while typing, so that saving a look takes effect at once.
+  const [free, setFree] = useState<{ name: string; variants: unknown; id: string }>();
+  useEffect(() => {
+    let isCurrent = true;
+    freeLookId(name, folder, [...variants, ...removedVariants], files).then(
+      (id) => {
+        if (isCurrent) setFree({ name, variants, id });
+      },
+      (error: unknown) => {
+        console.error(error);
+      },
+    );
+    return () => {
+      isCurrent = false;
+    };
+  }, [name, folder, variants, removedVariants, files]);
+  const freeId = free?.name === name && free.variants === variants ? free.id : undefined;
 
   if (known === undefined) {
     return (
@@ -98,7 +116,7 @@ export function LooksPanel({
   }
 
   const problem = lookNameProblem(name, variants);
-  const make = (title: string, kept: Look) => {
+  const make = (title: string, id: string, kept: Look) => {
     // Pictures are copied, so that drawing on one does not change the other.
     const copy = (png: Uint8Array) => {
       const bytes = new Uint8Array(png);
@@ -112,28 +130,21 @@ export function LooksPanel({
       front: copy(front),
       ...(back && { back: copy(back) }),
     };
-    return (before: Edits) => {
-      // Those that were removed still have files.
-      const taken = [...variants, ...before.removedVariants]
-        .filter((one) => one.folder === folder)
-        .map(({ id }) => id);
-      return addVariant(before, {
-        folder,
-        id: unusedId(title, taken),
-        name: title.trim(),
-        look: copied,
-      });
-    };
+    return (before: Edits) =>
+      addVariant(before, { folder, id, name: title.trim(), look: copied });
   };
   const use = async ({ look: chosen, variant }: ShownVariant, keep: boolean) => {
     if (!chosen || !targets || !look) return;
     const apply = await prepareLook(chosen, targets);
-    const keepCurrent = keep
-      ? make(
-          unusedName(isOriginal ? 'Original' : `Before ${variant.name}`, variants),
-          look,
-        )
-      : (before: Edits) => before;
+    let keepCurrent = (before: Edits) => before;
+    if (keep) {
+      const title = unusedName(
+        isOriginal ? 'Original' : `Before ${variant.name}`,
+        variants,
+      );
+      const known = [...variants, ...removedVariants];
+      keepCurrent = make(title, await freeLookId(title, folder, known, files), look);
+    }
     dispatch((before) => apply(keepCurrent(before)));
     setAsked(undefined);
   };
@@ -198,8 +209,8 @@ export function LooksPanel({
         noValidate
         onSubmit={(event) => {
           event.preventDefault();
-          if (problem !== undefined || !look) return;
-          dispatch(make(name, look));
+          if (problem !== undefined || !look || freeId === undefined) return;
+          dispatch(make(name, freeId, look));
           setName('');
         }}
       >
@@ -217,7 +228,7 @@ export function LooksPanel({
         <button
           type="submit"
           className="cms-button"
-          disabled={problem !== undefined || !look}
+          disabled={problem !== undefined || !look || freeId === undefined}
         >
           Save this look
         </button>

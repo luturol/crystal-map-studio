@@ -77,3 +77,22 @@ test('does not scroll sideways in a narrow window', async ({ page }) => {
   );
   expect(overflow).toBe(0);
 });
+
+test('allows only its own code, and no connections', async ({ page }) => {
+  await page.goto('/');
+  await expect(
+    page.getByRole('banner').or(page.getByRole('menubar')).first(),
+  ).toBeVisible();
+  const [ranInline, connected] = await page.evaluate(async () => {
+    const script = document.createElement('script');
+    script.textContent = 'window.ranInline = true';
+    document.head.append(script);
+    const reached = await fetch(location.href).then(
+      () => true,
+      () => false,
+    );
+    return ['ranInline' in window, reached];
+  });
+  expect(ranInline).toBe(false);
+  expect(connected).toBe(false);
+});

@@ -26,11 +26,34 @@ const SAMPLES: Readonly<Record<number, number>> = { 0: 1, 2: 3, 3: 1, 4: 2, 6: 4
 
 async function transform(
   data: Uint8Array,
-  stream: DecompressionStream | CompressionStream,
+  stream: CompressionStream,
 ): Promise<Uint8Array> {
   const { body } = new Response(new Uint8Array(data));
   if (!body) throw new Error('it has no image data');
   return new Uint8Array(await new Response(body.pipeThrough(stream)).arrayBuffer());
+}
+
+/**
+ * Decompresses no more than `length` bytes, since a small file can hold far more than
+ * there is memory for. The result is shorter if there are fewer.
+ */
+async function inflate(data: Uint8Array, length: number): Promise<Uint8Array> {
+  const { body } = new Response(new Uint8Array(data));
+  if (!body) throw new Error('it has no image data');
+  const reader = body.pipeThrough(new DecompressionStream('deflate')).getReader();
+  const result = new Uint8Array(length);
+  let at = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done || !value) return result.subarray(0, at);
+    result.set(value.subarray(0, length - at), at);
+    if (at + value.length > length) {
+      // Not waited for, since the image is already complete.
+      reader.cancel().catch(() => undefined);
+      return result;
+    }
+    at += value.length;
+  }
 }
 
 function paeth(left: number, up: number, corner: number): number {
@@ -107,14 +130,12 @@ export async function decodePng(bytes: Uint8Array): Promise<RgbaImage> {
     compressed.set(chunk, offset);
     offset += chunk.length;
   }
-  const data = await transform(compressed, new DecompressionStream('deflate')).catch(
-    () => {
-      throw new Error('its image data is damaged');
-    },
-  );
   const stride = Math.ceil((width * depth * samples) / 8);
-  if (data.length < (stride + 1) * height)
-    throw new Error('its image data is incomplete');
+  const size = (stride + 1) * height;
+  const data = await inflate(compressed, size).catch(() => {
+    throw new Error('its image data is damaged');
+  });
+  if (data.length < size) throw new Error('its image data is incomplete');
 
   const result = new Uint8Array(width * height * 4);
   const brightest = 2 ** depth - 1;

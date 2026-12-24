@@ -76,6 +76,15 @@ documentation matches the code, and nothing outside the phase was added.
 
 A bug fix starts with a failing test.
 
+## Continuous integration
+
+- `ci.yml` runs what `pnpm check` does, on every pull request and on `main`.
+- `security.yml` also runs weekly. It looks for known vulnerabilities with `pnpm audit`,
+  and analyzes the code with CodeQL, which is skipped while the repository is private.
+- Dependabot proposes updates weekly.
+- Actions are pinned to commit hashes, since tags can be moved. Keep the version in a
+  comment.
+
 ## Browser compatibility
 
 | Browser      | Minimum | Project folders        |
@@ -97,3 +106,6 @@ function and are also the build target in `apps/web/vite.config.ts`.
 
 Assets use relative URLs, so one build works at any path, including GitHub Pages.
 Deployment is not configured yet.
+
+Production builds have a Content Security Policy, set in `apps/web/vite.config.ts`. It
+blocks inline scripts and styles, and every connection to a server.

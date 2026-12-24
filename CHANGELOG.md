@@ -23,6 +23,18 @@ Follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - CMS 2.2: draw on the project's images, and edit its palettes.
 - CMS 2.1: browse the project's images, see what uses them, and replace or export them.
 
+### Fixed
+
+- A look or library picture named as one that was deleted and saved no longer takes its
+  folder. Looks could get pictures of the old one, and library pictures could not be saved.
+- A small PNG that unpacks to a huge amount of data no longer fills the memory.
+
+### Security
+
+- Production builds have a Content Security Policy.
+- pnpm 12.30.1, which fixes GHSA-jg5c-8mvg-5wph.
+- CI looks for vulnerabilities in the dependencies and in the code.
+
 ## 2.0.0
 
 The first stable map editor. See the [user guide](docs/USER_GUIDE.md).

@@ -16,7 +16,7 @@ import { AssetView } from './AssetView';
 import { useEventOptions } from './EventsPanel';
 import { readable } from './format';
 import { makeLibraryItem, libraryNameProblem, MAX_LIBRARY_NAME } from './library';
-import { unusedId, unusedName } from './looks';
+import { freeLookId, unusedName } from './looks';
 import {
   addLibraryItem,
   addTrainerPicture,
@@ -244,15 +244,16 @@ function UseFields(props: ItemProps) {
         animations && (await currentAnimation(animations.idle, files, edits.edits));
       const variants = (project.variants ?? []).filter((one) => one.folder === folder);
       const name = unusedName(item.name, variants);
+      const id = await freeLookId(
+        name,
+        folder,
+        [...variants, ...edits.removedVariants],
+        files,
+      );
       dispatch((before) =>
         addVariant(before, {
           folder,
-          id: unusedId(
-            name,
-            [...variants, ...before.removedVariants]
-              .filter((one) => one.folder === folder)
-              .map(({ id }) => id),
-          ),
+          id,
           name,
           look: {
             front,
@@ -394,8 +395,9 @@ function ItemView(props: ItemProps) {
   const asset = assets.find(({ path }) => path === libraryPaths(item).image);
   const duplicate = async () => {
     const image = await currentImage(item, files, edits.edits);
-    const copy = makeLibraryItem(
+    const copy = await makeLibraryItem(
       edits.edits,
+      files,
       (props.project.library ?? []).map(({ id }) => id),
       {
         name: `${item.name} copy`.slice(0, MAX_LIBRARY_NAME),
@@ -513,9 +515,10 @@ export function LibraryStudio(props: LibraryStudioProps) {
           onCancel={() => {
             setCreating(false);
           }}
-          onCreate={(details, image) => {
-            const added = makeLibraryItem(
+          onCreate={async (details, image) => {
+            const added = await makeLibraryItem(
               edits.edits,
+              files,
               items.map(({ id }) => id),
               details,
               image,

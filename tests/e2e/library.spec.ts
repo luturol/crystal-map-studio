@@ -189,3 +189,14 @@ test('puts pictures where the game uses them', async ({ page }) => {
     page.getByRole('list', { name: 'Looks' }).getByRole('listitem'),
   ).toHaveCount(2);
 });
+
+test('creates a picture named as one that was deleted and saved', async ({ page }) => {
+  await open(page);
+  await create(page, 'Leaf', 'Trainer');
+  await save(page);
+  await page.getByRole('button', { name: 'Delete' }).click();
+  await save(page);
+  // Its files are still there, though nothing lists them.
+  await create(page, 'Leaf', 'Trainer');
+  expect(await save(page)).toContain('library/leaf_2/image.png (new)');
+});
