@@ -24,7 +24,10 @@ the phase: `feat: parse map headers (CMS 1.1)`.
 
 ## Copyrighted material
 
-Never commit ROMs, saves, or graphics, maps or text from a Pokémon game, including in
-tests, screenshots and issues. Test fixtures must be synthetic.
+Never commit ROMs, saves, or graphics, maps or text from a Pokémon game, including in tests
+and issues. Test fixtures must be synthetic.
+
+The one exception is screenshots of the editor in use, which may show a project that is open
+in it. They go in `docs/images`, and must show the editor, not only the game's art.
 
 Contributions are licensed under the [MIT License](LICENSE).
