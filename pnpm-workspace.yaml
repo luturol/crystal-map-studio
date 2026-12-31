@@ -12,6 +12,6 @@ minimumReleaseAgeStrict: true
 
 # Versions used by more than one package live here so they cannot drift.
 catalog:
-  '@types/react': 19.3.3
+  '@types/react': 19.3.4
   react: 19.3.1
   react-dom: 19.3.1
